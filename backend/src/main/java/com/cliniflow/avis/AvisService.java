@@ -29,6 +29,19 @@ public class AvisService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean enregistrer(NotificationEnvoyee notification) {
+        return ajouter(notification);
+    }
+
+    /**
+     * Même règle, dans la transaction courante : utilisé quand le rendez-vous vient d'être créé
+     * dans cette même transaction (données de démonstration), sinon la clé étrangère serait invisible.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean enregistrerDansTransaction(NotificationEnvoyee notification) {
+        return ajouter(notification);
+    }
+
+    private boolean ajouter(NotificationEnvoyee notification) {
         if (repository.existsByEvenementIdAndCanal(notification.evenementId(), notification.canal())) {
             log.info("Avis {} / {} déjà enregistré, ignoré", notification.evenementId(), notification.canal());
             return false;

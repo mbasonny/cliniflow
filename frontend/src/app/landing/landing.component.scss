@@ -59,7 +59,7 @@ h1 {
 code { background: #e5f1ee; color: var(--sarcelle-fonce); padding: .1rem .45rem; border-radius: 6px; font-weight: 600; }
 
 /* Visuel du héros */
-.hero-visuel { position: relative; min-height: 430px; }
+.hero-visuel { position: relative; min-height: 480px; }
 .carte-appel {
   position: relative; z-index: 2; background: #fff; border-radius: 22px; padding: 1.4rem;
   box-shadow: 0 30px 60px -30px rgba(11, 60, 73, .45), 0 0 0 1px rgba(11, 60, 73, .06);
@@ -89,13 +89,13 @@ code { background: #e5f1ee; color: var(--sarcelle-fonce); padding: .1rem .45rem;
 .echelle span { flex: 1; height: 7px; border-radius: 99px; opacity: .3; }
 .echelle span.actif { opacity: 1; }
 .puce-avis {
-  position: absolute; z-index: 3; left: 0; top: 46px; display: inline-flex; align-items: center; gap: .5rem;
+  position: absolute; z-index: 3; right: 28px; top: -22px; display: inline-flex; align-items: center; gap: .5rem;
   background: var(--encre); color: #fff; padding: .7rem 1rem; border-radius: 14px; font-size: .85rem; font-weight: 600;
   box-shadow: 0 18px 30px -16px rgba(0,0,0,.5);
 }
 .puce-avis svg { color: #5eead4; }
 .mini-graphe {
-  position: absolute; z-index: 3; left: 30px; bottom: 0; background: #fff; border-radius: 16px; padding: .9rem 1rem;
+  position: absolute; z-index: 3; left: 0; bottom: 0; background: #fff; border-radius: 16px; padding: .9rem 1rem;
   box-shadow: 0 20px 40px -22px rgba(11,60,73,.45), 0 0 0 1px rgba(11,60,73,.06); width: 220px;
 }
 .barres { display: flex; align-items: flex-end; gap: 8px; height: 64px; }

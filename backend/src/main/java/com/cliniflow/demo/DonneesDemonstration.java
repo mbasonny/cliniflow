@@ -72,7 +72,7 @@ public class DonneesDemonstration implements ApplicationRunner {
         List<Patient> p = new ArrayList<>(patients.findAll());
         p.addAll(patients.saveAll(List.of(
                 new Patient("Mballa", "Aïcha", LocalDate.of(1988, 2, 17), "MBAA88521712", "aicha.mballa@example.com", "514-555-0188", Langue.FR),
-                new Patient("Bouchard", "Louis", LocalDate.of(1949, 10, 8), "BOUL49100815", null, "418-555-0163", Langue.FR),
+                new Patient("Bouchard", "Gilles", LocalDate.of(1949, 10, 8), "BOUG49100815", null, "418-555-0163", Langue.FR),
                 new Patient("Fotso", "Brice", LocalDate.of(1995, 5, 23), "FOTB95052314", "brice.fotso@example.com", null, Langue.FR),
                 new Patient("Wilson", "Grace", LocalDate.of(1979, 12, 1), "WILG79620119", "grace.wilson@example.com", "438-555-0175", Langue.EN),
                 new Patient("Pelletier", "Chloé", LocalDate.of(2001, 12, 19), "PELC01621918", "chloe.p@example.com", "581-555-0144", Langue.FR),
@@ -93,7 +93,8 @@ public class DonneesDemonstration implements ApplicationRunner {
             jour = prochainJourOuvrable(jour, j == 0);
             for (int k = 0; k < 7; k++) {
                 LocalDateTime debut = jour.atTime(LocalTime.of(8, 30).plusMinutes(60L * k));
-                Patient patient = p.get((n + j) % p.size());
+                // Le dossier 1 (patient.demo) est réservé au rendez-vous explicite plus bas : son portail reste lisible.
+                Patient patient = p.get(1 + (n + j) % (p.size() - 1));
                 RendezVous rdv = new RendezVous(patient, debut, debut.plusMinutes(30), motifs[n % motifs.length], pros[k % pros.length]);
                 if (k % 3 == 0) {
                     rdv.rattacherAuTriage(null, 3 + (k % 3));
@@ -132,11 +133,11 @@ public class DonneesDemonstration implements ApplicationRunner {
         var evenement = EvenementsRendezVous.confirme(rdv, horloge);
         var message = ComposeurMessage.composer(evenement);
         if (evenement.courriel() != null) {
-            avis.enregistrer(notification(evenement.evenementId(), rdv, Canal.COURRIEL,
+            avis.enregistrerDansTransaction(notification(evenement.evenementId(), rdv, Canal.COURRIEL,
                     Masquage.courriel(evenement.courriel()), message.sujet(), message.corps()));
         }
         if (evenement.telephone() != null) {
-            avis.enregistrer(notification(evenement.evenementId(), rdv, Canal.SMS,
+            avis.enregistrerDansTransaction(notification(evenement.evenementId(), rdv, Canal.SMS,
                     Masquage.telephone(evenement.telephone()), message.sujet(), message.corps()));
         }
     }
