@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-// Déclaration des variables d'environnement lues par l'application.
+// Variables facultatives lues à la compilation. En temps normal, /config.json suffit.
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
   readonly VITE_KEYCLOAK_URL?: string;

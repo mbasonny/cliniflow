@@ -51,6 +51,9 @@ export function validerCreneau(creneau: Creneau, maintenant: Date = new Date()):
   );
   if (Number.isNaN(debut.getTime()) || debut.getTime() <= maintenant.getTime()) {
     erreurs.date = 'erreurDatePassee';
+  } else if (debut.getDay() === 0 || debut.getDay() === 6) {
+    // Même règle que l'API (RegleHeuresOuverture) : la clinique n'ouvre que du lundi au vendredi.
+    erreurs.date = 'erreurFinDeSemaine';
   }
 
   return erreurs;

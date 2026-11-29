@@ -1,13 +1,13 @@
-import { useState, type FormEvent } from 'react';
-import { apiRendezVous } from '../api/client';
+import { useEffect, useState, type FormEvent } from 'react';
+import { apiClinique, apiRendezVous } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { Message } from '../components/Message';
 import { useLangue } from '../LangueContext';
 import type { CleTraduction } from '../i18n';
+import type { Disponibilite } from '../types';
 import { DUREE_RENDEZ_VOUS_MINUTES, validerCreneau, versDateHeureLocale } from '../validation';
 
-// Liste fixe pour la démonstration. Une vraie application interrogerait l'API.
-const PROFESSIONNELS = ['Dre Martin', 'Dr Gagnon', 'Dre Nguyen', 'Dr Roy'];
+type EtatPlages = { phase: 'inactif' } | { phase: 'chargement' } | { phase: 'pret'; plages: Disponibilite[] };
 
 interface Formulaire {
   date: string;
@@ -34,6 +34,38 @@ export function PrendreRendezVous() {
   const [envoi, setEnvoi] = useState(false);
   const [erreurServeur, setErreurServeur] = useState<string>();
   const [succes, setSucces] = useState<string>();
+  // Les professionnels viennent de l'API (GET /api/clinique), comme dans la console du personnel.
+  const [professionnels, setProfessionnels] = useState<string[]>([]);
+  const [plages, setPlages] = useState<EtatPlages>({ phase: 'inactif' });
+  const [rechargement, setRechargement] = useState(0);
+
+  useEffect(() => {
+    let actif = true;
+    apiClinique
+      .lire(obtenirJeton)
+      .then((clinique) => actif && setProfessionnels(clinique.professionnels))
+      .catch((e: unknown) => actif && setErreurServeur(e instanceof Error ? e.message : undefined));
+    return () => {
+      actif = false;
+    };
+  }, [obtenirJeton]);
+
+  // Plages libres du professionnel choisi pour la date choisie : un clic remplit l'heure.
+  useEffect(() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valeurs.date) || !valeurs.professionnel) {
+      setPlages({ phase: 'inactif' });
+      return;
+    }
+    let actif = true;
+    setPlages({ phase: 'chargement' });
+    apiRendezVous
+      .disponibilites(valeurs.date, valeurs.professionnel, obtenirJeton)
+      .then((liste) => actif && setPlages({ phase: 'pret', plages: liste }))
+      .catch(() => actif && setPlages({ phase: 'pret', plages: [] }));
+    return () => {
+      actif = false;
+    };
+  }, [valeurs.date, valeurs.professionnel, obtenirJeton, rechargement]);
 
   function modifier(champ: keyof Formulaire, valeur: string) {
     setValeurs((v) => ({ ...v, [champ]: valeur }));
@@ -73,6 +105,7 @@ export function PrendreRendezVous() {
         obtenirJeton,
       );
       setValeurs(VIDE);
+      setRechargement((n) => n + 1);
       setSucces(t('rendezVousCree'));
     } catch (e) {
       setErreurServeur(e instanceof Error ? e.message : t('erreurInconnue'));
@@ -169,7 +202,7 @@ export function PrendreRendezVous() {
             className={classeChamp('professionnel')}
           >
             <option value="">{t('choisirProfessionnel')}</option>
-            {PROFESSIONNELS.map((p) => (
+            {professionnels.map((p) => (
               <option key={p} value={p}>
                 {p}
               </option>
@@ -177,6 +210,46 @@ export function PrendreRendezVous() {
           </select>
           {erreurDe('professionnel')}
         </div>
+
+        <fieldset aria-describedby="aide-plages">
+          <legend className="block text-sm font-medium">{t('plagesLibres')}</legend>
+          {plages.phase === 'inactif' && (
+            <p id="aide-plages" className="mt-1 text-xs text-slate-500">
+              {t('aidePlages')}
+            </p>
+          )}
+          {plages.phase === 'chargement' && (
+            <p id="aide-plages" role="status" className="mt-1 text-xs text-slate-500">
+              {t('chargement')}
+            </p>
+          )}
+          {plages.phase === 'pret' && plages.plages.length === 0 && (
+            <p id="aide-plages" className="mt-1 text-xs text-slate-500">
+              {t('aucunePlage')}
+            </p>
+          )}
+          {plages.phase === 'pret' && plages.plages.length > 0 && (
+            <div id="aide-plages" className="mt-2 flex flex-wrap gap-2">
+              {plages.plages.map((plage) => {
+                const heure = plage.debut.slice(11, 16);
+                const choisie = valeurs.heure === heure;
+                return (
+                  <button
+                    key={plage.debut}
+                    type="button"
+                    aria-pressed={choisie}
+                    onClick={() => modifier('heure', heure)}
+                    className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${
+                      choisie ? 'border-sky-700 bg-sky-700 text-white' : 'border-slate-300 bg-white hover:bg-sky-50'
+                    }`}
+                  >
+                    {heure}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </fieldset>
 
         <div>
           <label htmlFor="champ-motif" className="block text-sm font-medium">

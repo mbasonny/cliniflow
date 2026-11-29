@@ -28,6 +28,11 @@ describe('validerCreneau', () => {
     expect(validerCreneau({ date: '2026-11-03', heure }, MAINTENANT).heure).toBe('erreurHeureHorsPlage');
   });
 
+  it('refuse la fin de semaine, comme la règle des heures d’ouverture de l’API', () => {
+    expect(validerCreneau({ date: '2026-10-31', heure: '09:00' }, MAINTENANT).date).toBe('erreurFinDeSemaine');
+    expect(validerCreneau({ date: '2026-11-01', heure: '09:00' }, MAINTENANT).date).toBe('erreurFinDeSemaine');
+  });
+
   it.each(['08:00', '12:15', '16:30'])('accepte l’heure limite ou intermédiaire %s', (heure) => {
     expect(validerCreneau({ date: '2026-11-03', heure }, MAINTENANT)).toEqual({});
   });

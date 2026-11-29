@@ -64,6 +64,51 @@ export function MesRendezVous({ onPrendreRendezVous }: { onPrendreRendezVous: ()
   const formatDate = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
   const formatHeure = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
 
+  // À venir : planifiés ou confirmés et pas encore terminés, du plus proche au plus lointain.
+  // Historique : tout le reste (passés, annulés, complétés), du plus récent au plus ancien.
+  const maintenant = Date.now();
+  const tous = etat.phase === 'pret' ? etat.rendezVous : [];
+  const estAVenir = (rdv: RendezVousResponse) => ANNULABLES.has(rdv.statut) && new Date(rdv.fin).getTime() > maintenant;
+  const aVenir = tous.filter(estAVenir);
+  const historique = tous.filter((rdv) => !estAVenir(rdv)).reverse();
+
+  function carte(rdv: RendezVousResponse, annulable: boolean) {
+    const debut = new Date(rdv.debut);
+    const fin = new Date(rdv.fin);
+    return (
+      <li
+        key={rdv.id}
+        className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="space-y-1">
+          <p className="font-semibold first-letter:uppercase">{formatDate.format(debut)}</p>
+          <p className="text-sm text-slate-700">
+            <time dateTime={rdv.debut}>{formatHeure.format(debut)}</time>
+            {' – '}
+            <time dateTime={rdv.fin}>{formatHeure.format(fin)}</time> {t('avec')} {rdv.professionnel}
+          </p>
+          <p className="text-sm text-slate-600">
+            <span className="font-medium">{t('motif')} :</span> {rdv.motif}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <BadgeStatut statut={rdv.statut} />
+          {annulable && (
+            <button
+              type="button"
+              onClick={() => void annuler(rdv)}
+              disabled={enAnnulation === rdv.id}
+              aria-label={`${t('annuler')} : ${formatDate.format(debut)} ${formatHeure.format(debut)}`}
+              className="rounded-lg border border-rose-300 px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-60"
+            >
+              {enAnnulation === rdv.id ? t('annulationEnCours') : t('annuler')}
+            </button>
+          )}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <section aria-labelledby="titre-mes-rdv" className="space-y-4">
       <h2 id="titre-mes-rdv" className="text-xl font-semibold">
@@ -108,45 +153,18 @@ export function MesRendezVous({ onPrendreRendezVous }: { onPrendreRendezVous: ()
         </div>
       )}
 
-      {etat.phase === 'pret' && etat.rendezVous.length > 0 && (
-        <ul className="space-y-3">
-          {etat.rendezVous.map((rdv) => {
-            const debut = new Date(rdv.debut);
-            const fin = new Date(rdv.fin);
-            return (
-              <li
-                key={rdv.id}
-                className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <p className="font-semibold capitalize">{formatDate.format(debut)}</p>
-                  <p className="text-sm text-slate-700">
-                    <time dateTime={rdv.debut}>{formatHeure.format(debut)}</time>
-                    {' – '}
-                    <time dateTime={rdv.fin}>{formatHeure.format(fin)}</time> {t('avec')} {rdv.professionnel}
-                  </p>
-                  <p className="text-sm text-slate-600">
-                    <span className="font-medium">{t('motif')} :</span> {rdv.motif}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <BadgeStatut statut={rdv.statut} />
-                  {ANNULABLES.has(rdv.statut) && (
-                    <button
-                      type="button"
-                      onClick={() => void annuler(rdv)}
-                      disabled={enAnnulation === rdv.id}
-                      aria-label={`${t('annuler')} : ${formatDate.format(debut)} ${formatHeure.format(debut)}`}
-                      className="rounded-lg border border-rose-300 px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-60"
-                    >
-                      {enAnnulation === rdv.id ? t('annulationEnCours') : t('annuler')}
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+      {etat.phase === 'pret' && aVenir.length > 0 && (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-slate-600 uppercase">{t('aVenir')}</h3>
+          <ul className="space-y-3">{aVenir.map((rdv) => carte(rdv, true))}</ul>
+        </>
+      )}
+
+      {etat.phase === 'pret' && historique.length > 0 && (
+        <>
+          <h3 className="text-sm font-semibold tracking-wide text-slate-600 uppercase">{t('historique')}</h3>
+          <ul className="space-y-3">{historique.map((rdv) => carte(rdv, false))}</ul>
+        </>
       )}
     </section>
   );
