@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: cliniflow
+    folder: CliniFlow
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,23 @@
+# GitOps avec Argo CD : le dépôt Git est la source de vérité.
+# Argo CD compare en continu ce qui tourne dans le cluster avec k8s/overlays/dev
+# et corrige tout écart (selfHeal). Personne ne fait « kubectl apply » à la main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cliniflow-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sonnymba/cliniflow.git
+    targetRevision: main
+    path: k8s/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cliniflow-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

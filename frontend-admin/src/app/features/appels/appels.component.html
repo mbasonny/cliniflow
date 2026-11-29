@@ -1,0 +1,104 @@
+<section class="entete">
+  <h1>Consultation téléphonique</h1>
+  <span class="discret">Info-Santé 8-1-1</span>
+</section>
+
+<div class="deux-colonnes">
+  <form class="carte" [formGroup]="formulaire" (ngSubmit)="consigner()" novalidate>
+    <h2>Consigner un appel</h2>
+
+    <fieldset>
+      <legend>Patient (facultatif)</legend>
+      @if (patientChoisi(); as patient) {
+        <p class="choisi">
+          {{ patient.prenom }} {{ patient.nom }}, né(e) le {{ patient.dateNaissance }}
+          <button type="button" class="secondaire" (click)="retirerPatient()">Retirer</button>
+        </p>
+      } @else {
+        <input type="search" [formControl]="recherchePatient" placeholder="Rechercher un patient existant" />
+        @if (suggestions().length > 0) {
+          <ul class="suggestions">
+            @for (patient of suggestions(); track patient.id) {
+              <li>
+                <button type="button" class="lien" (click)="choisirPatient(patient)">
+                  {{ patient.nom }}, {{ patient.prenom }} ({{ patient.dateNaissance }})
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </fieldset>
+
+    <div class="grille">
+      <label>
+        Nom de l'appelant
+        <input formControlName="nomAppelant" />
+        @if (invalide('nomAppelant')) { <small class="erreur">Le nom de l'appelant est requis.</small> }
+      </label>
+      <label>
+        Téléphone de l'appelant
+        <input formControlName="telephoneAppelant" placeholder="514-555-0101" />
+        @if (invalide('telephoneAppelant')) { <small class="erreur">Format attendu : 514-555-0101.</small> }
+      </label>
+      <label class="pleine">
+        Motif de l'appel
+        <input formControlName="motif" />
+        @if (invalide('motif')) { <small class="erreur">Le motif est requis.</small> }
+      </label>
+      <label class="pleine">
+        Notes
+        <textarea formControlName="notes" rows="3"></textarea>
+      </label>
+    </div>
+
+    <app-signes-vitaux [groupe]="formulaire.controls.evaluation" />
+
+    <div class="actions">
+      <button type="submit" [disabled]="enregistrement()">
+        {{ enregistrement() ? 'Consignation...' : 'Consigner et évaluer' }}
+      </button>
+    </div>
+  </form>
+
+  <div>
+    @if (dernierAppel(); as appel) {
+      <section class="carte resultat" [style.border-left-color]="couleur()">
+        <div class="niveau" [style.background]="couleur()" [style.color]="couleurTexte()">
+          <span>Niveau</span><strong>{{ appel.niveau }}</strong>
+        </div>
+        <div>
+          <h2>{{ appel.libelle }}</h2>
+          <p class="orientation">{{ libelleOrientation(appel.orientation) }}</p>
+          <p class="discret">Appel no {{ appel.id }} consigné par {{ appel.infirmiere }}</p>
+        </div>
+      </section>
+    }
+
+    <section class="carte">
+      <div class="entete">
+        <h2>Appels du jour</h2>
+        <input type="date" [formControl]="date" aria-label="Journée" />
+      </div>
+      <p class="discret">{{ appelsDuJour().length }} appel(s), dont {{ nombreUrgents() }} de niveau 1 ou 2</p>
+      <table>
+        <thead>
+          <tr><th>Heure</th><th>Niveau</th><th>Appelant</th><th>Motif</th><th>Orientation</th></tr>
+        </thead>
+        <tbody>
+          @for (appel of appelsDuJour(); track appel.id) {
+            <tr>
+              <td>{{ appel.recuLe | date: 'HH:mm' }}</td>
+              <td><app-pastille-niveau [niveau]="appel.niveau" /></td>
+              <td>{{ appel.nomAppelant }}</td>
+              <td>{{ appel.motif }}</td>
+              <td>{{ libelleOrientation(appel.orientation) }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="vide">Aucun appel pour cette journée.</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  </div>
+</div>

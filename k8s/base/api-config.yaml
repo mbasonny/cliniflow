@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cliniflow-api-config
+data:
+  SPRING_PROFILES_ACTIVE: json
+  DB_URL: jdbc:postgresql://postgres:5432/cliniflow
+  REDIS_HOST: redis
+  KAFKA_BROKERS: kafka:9092
+  KEYCLOAK_ISSUER: https://auth.cliniflow.dev/realms/cliniflow
+  CORS_ORIGINS: https://admin.cliniflow.dev,https://portail.cliniflow.dev
+---
+# Exemple seulement. En vrai, le secret vient d'un coffre (Azure Key Vault, AWS Secrets Manager,
+# Sealed Secrets ou External Secrets Operator) et n'est jamais versionné dans Git.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cliniflow-api-secret
+type: Opaque
+stringData:
+  DB_USER: cliniflow
+  DB_PASSWORD: a-remplacer

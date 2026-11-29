@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: cliniflow-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/cliniflow}
+    username: ${DB_USER:cliniflow}
+    password: ${DB_PASSWORD:cliniflow}
+  jpa:
+    # Le schéma appartient à Flyway : Hibernate vérifie seulement qu'il correspond aux entités.
+    hibernate:
+      ddl-auto: validate
+    # Pas de session ouverte pendant le rendu de la réponse : les requêtes restent dans la couche service.
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cache:
+    type: redis
+    redis:
+      time-to-live: 10m
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        # Sans cette limite, un Kafka indisponible bloquerait la requête HTTP 60 secondes.
+        max.block.ms: 5000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/cliniflow}
+
+cliniflow:
+  kafka:
+    sujet-rendezvous-confirmes: rendezvous.confirmes
+  cors:
+    origines-autorisees: ${CORS_ORIGINS:http://localhost:4200,http://localhost:5173}
+  clinique:
+    heure-ouverture: "08:00"
+    heure-fermeture: "17:00"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

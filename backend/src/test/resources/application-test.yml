@@ -1,0 +1,14 @@
+# Profil des tests d'intégration : PostgreSQL réel (Testcontainers), le reste simplifié.
+spring:
+  cache:
+    type: simple
+  kafka:
+    admin:
+      # Pas de courtier pendant les tests : on ne crée pas les sujets au démarrage.
+      auto-create: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Jamais contacté : les tests fournissent le jeton avec spring-security-test.
+          issuer-uri: http://localhost:0/realms/test

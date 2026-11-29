@@ -1,0 +1,89 @@
+<section class="entete">
+  <h1>Rendez-vous</h1>
+  <label class="en-ligne">
+    Journée
+    <input type="date" [formControl]="date" />
+  </label>
+</section>
+
+<section class="carte">
+  <p class="discret">
+    {{ rendezVous().length }} rendez-vous, dont {{ nombreConfirmes() }} confirmé(s)
+    @if (chargement()) { <span>(chargement...)</span> }
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Heure</th>
+        <th>Patient</th>
+        <th>Motif</th>
+        <th>Professionnel</th>
+        <th>Statut</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (rdv of rendezVous(); track rdv.id) {
+        <tr>
+          <td>{{ rdv.debut | date: 'HH:mm' }} à {{ rdv.fin | date: 'HH:mm' }}</td>
+          <td>{{ rdv.patientNomComplet }}</td>
+          <td>{{ rdv.motif }}</td>
+          <td>{{ rdv.professionnel }}</td>
+          <td><span class="statut" [class]="'statut ' + rdv.statut">{{ libelleStatut(rdv.statut) }}</span></td>
+          <td class="actions-ligne">
+            @if (rdv.statut === 'PLANIFIE') {
+              <button type="button" [disabled]="actionEnCours() === rdv.id" (click)="confirmer(rdv)">Confirmer</button>
+            }
+            @if (rdv.statut === 'PLANIFIE' || rdv.statut === 'CONFIRME') {
+              <button type="button" class="danger" [disabled]="actionEnCours() === rdv.id" (click)="annuler(rdv)">Annuler</button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6" class="vide">Aucun rendez-vous pour cette journée.</td></tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<form class="carte grille" [formGroup]="formulaire" (ngSubmit)="creer()" novalidate>
+  <h2 class="pleine">Planifier un rendez-vous</h2>
+  <label>
+    Numéro du patient
+    <input type="number" formControlName="patientId" min="1" />
+    @if (formulaire.controls.patientId.invalid && formulaire.controls.patientId.touched) {
+      <small class="erreur">Le numéro du patient est requis.</small>
+    }
+  </label>
+  <label>
+    Début
+    <input type="datetime-local" formControlName="debut" />
+    @if (formulaire.controls.debut.invalid && formulaire.controls.debut.touched) {
+      <small class="erreur">La date et l'heure sont requises.</small>
+    }
+  </label>
+  <label>
+    Durée (minutes)
+    <input type="number" formControlName="dureeMinutes" min="5" max="240" step="5" />
+    @if (formulaire.controls.dureeMinutes.invalid && formulaire.controls.dureeMinutes.touched) {
+      <small class="erreur">Entre 5 et 240 minutes.</small>
+    }
+  </label>
+  <label>
+    Professionnel
+    <input formControlName="professionnel" placeholder="Dre Martin" />
+    @if (formulaire.controls.professionnel.invalid && formulaire.controls.professionnel.touched) {
+      <small class="erreur">Le professionnel est requis.</small>
+    }
+  </label>
+  <label class="pleine">
+    Motif
+    <input formControlName="motif" />
+    @if (formulaire.controls.motif.invalid && formulaire.controls.motif.touched) {
+      <small class="erreur">Le motif est requis.</small>
+    }
+  </label>
+  <div class="pleine actions">
+    <button type="submit">Planifier</button>
+  </div>
+</form>

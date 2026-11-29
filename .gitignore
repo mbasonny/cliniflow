@@ -1,0 +1,23 @@
+# Java
+target/
+*.class
+# Node
+node_modules/
+dist/
+.angular/
+coverage/
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
+.aws-sam/
+# Outils
+.idea/
+.vscode/
+*.iml
+.DS_Store
+# Résultats JMeter
+*.jtl
+rapport-jmeter/
+# Secrets locaux
+.env

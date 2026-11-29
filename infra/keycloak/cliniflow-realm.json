@@ -1,0 +1,128 @@
+{
+  "realm": "cliniflow",
+  "enabled": true,
+  "displayName": "CliniFlow",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "fr",
+  "accessTokenLifespan": 300,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      { "name": "ADMIN", "description": "Administration du système" },
+      { "name": "MEDECIN", "description": "Médecin" },
+      { "name": "INFIRMIER", "description": "Infirmière ou infirmier de la ligne de consultation" },
+      { "name": "ACCUEIL", "description": "Agent d'accueil et de prise de rendez-vous" },
+      { "name": "PATIENT", "description": "Patient connecté au portail" }
+    ]
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]}},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]}},{\"name\":\"patient_id\",\"displayName\":\"Dossier patient\",\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]}}],\"groups\":[]}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "cliniflow-admin",
+      "name": "Console d'administration",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:4200/*"],
+      "webOrigins": ["http://localhost:4200"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      }
+    },
+    {
+      "clientId": "cliniflow-portail",
+      "name": "Portail patient",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "patient_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "patient_id",
+            "claim.name": "patient_id",
+            "jsonType.label": "long",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin.demo",
+      "enabled": true,
+      "email": "admin.demo@example.com",
+      "emailVerified": true,
+      "firstName": "Alex",
+      "lastName": "Admin",
+      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
+      "realmRoles": ["ADMIN"]
+    },
+    {
+      "username": "medecin.demo",
+      "enabled": true,
+      "email": "medecin.demo@example.com",
+      "emailVerified": true,
+      "firstName": "Claire",
+      "lastName": "Martin",
+      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
+      "realmRoles": ["MEDECIN"]
+    },
+    {
+      "username": "infirmier.demo",
+      "enabled": true,
+      "email": "infirmier.demo@example.com",
+      "emailVerified": true,
+      "firstName": "Louis",
+      "lastName": "Bouchard",
+      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
+      "realmRoles": ["INFIRMIER"]
+    },
+    {
+      "username": "accueil.demo",
+      "enabled": true,
+      "email": "accueil.demo@example.com",
+      "emailVerified": true,
+      "firstName": "Nadia",
+      "lastName": "Pelletier",
+      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
+      "realmRoles": ["ACCUEIL"]
+    },
+    {
+      "username": "patient.demo",
+      "enabled": true,
+      "email": "julie.tremblay@example.com",
+      "emailVerified": true,
+      "firstName": "Julie",
+      "lastName": "Tremblay",
+      "attributes": { "patient_id": ["1"] },
+      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
+      "realmRoles": ["PATIENT"]
+    }
+  ]
+}

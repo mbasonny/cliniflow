@@ -1,0 +1,88 @@
+[
+  {
+    "id": 101,
+    "patientId": 1,
+    "patientNomComplet": "Julie Tremblay",
+    "debut": "2026-11-03T08:00:00",
+    "fin": "2026-11-03T08:30:00",
+    "motif": "Suivi de diabète",
+    "professionnel": "Dre Martin",
+    "statut": "CONFIRME",
+    "niveauTriage": 4
+  },
+  {
+    "id": 102,
+    "patientId": 2,
+    "patientNomComplet": "Marc-André Gagné",
+    "debut": "2026-11-03T08:30:00",
+    "fin": "2026-11-03T09:00:00",
+    "motif": "Douleur thoracique légère",
+    "professionnel": "Dr Gagnon",
+    "statut": "CONFIRME",
+    "niveauTriage": 2
+  },
+  {
+    "id": 103,
+    "patientId": 3,
+    "patientNomComplet": "Sophie Lavoie",
+    "debut": "2026-11-03T09:00:00",
+    "fin": "2026-11-03T09:20:00",
+    "motif": "Renouvellement d'ordonnance",
+    "professionnel": "Dre Martin",
+    "statut": "PLANIFIE",
+    "niveauTriage": 5
+  },
+  {
+    "id": 104,
+    "patientId": 4,
+    "patientNomComplet": "Étienne Bergeron",
+    "debut": "2026-11-03T09:30:00",
+    "fin": "2026-11-03T10:00:00",
+    "motif": "Toux persistante",
+    "professionnel": "Dr Gagnon",
+    "statut": "ANNULE"
+  },
+  {
+    "id": 105,
+    "patientId": 5,
+    "patientNomComplet": "Chloé Pelletier",
+    "debut": "2026-11-03T10:00:00",
+    "fin": "2026-11-03T10:45:00",
+    "motif": "Examen médical annuel",
+    "professionnel": "Dre Bouchard",
+    "statut": "COMPLETE",
+    "niveauTriage": 5
+  },
+  {
+    "id": 106,
+    "patientId": 6,
+    "patientNomComplet": "Gabriel Roy",
+    "debut": "2026-11-03T10:30:00",
+    "fin": "2026-11-03T11:00:00",
+    "motif": "Entorse à la cheville",
+    "professionnel": "Dr Gagnon",
+    "statut": "CONFIRME",
+    "niveauTriage": 3
+  },
+  {
+    "id": 107,
+    "patientId": 7,
+    "patientNomComplet": "Léa Fortin",
+    "debut": "2026-11-03T13:00:00",
+    "fin": "2026-11-03T13:30:00",
+    "motif": "Suivi de grossesse",
+    "professionnel": "Dre Bouchard",
+    "statut": "PLANIFIE",
+    "niveauTriage": 3
+  },
+  {
+    "id": 108,
+    "patientId": 8,
+    "patientNomComplet": "Olivier Morin",
+    "debut": "2026-11-03T14:00:00",
+    "fin": "2026-11-03T14:30:00",
+    "motif": "Fièvre et maux de gorge",
+    "professionnel": "Dre Martin",
+    "statut": "ANNULE"
+  }
+]

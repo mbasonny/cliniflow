@@ -1,0 +1,144 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  CliniFlow, rapport quotidien des rendez-vous. Deux fonctions Lambda orchestrées
+  par une machine à états Step Functions, déclenchée chaque matin par EventBridge.
+
+Parameters:
+  CourrielAlerte:
+    Type: String
+    Default: ""
+    Description: Adresse qui reçoit les alarmes. Laisser vide pour ne pas créer d'abonnement.
+
+Conditions:
+  AvecCourriel: !Not [!Equals [!Ref CourrielAlerte, ""]]
+
+# Les valeurs de Globals s'appliquent à toutes les fonctions du gabarit.
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - arm64
+    Timeout: 30
+    MemorySize: 256
+    CodeUri: src/
+    Environment:
+      Variables:
+        BUCKET_NAME: !Ref BucketRapports
+        POWERTOOLS_SERVICE_NAME: cliniflow-rapports
+        POWERTOOLS_METRICS_NAMESPACE: CliniFlow
+        POWERTOOLS_LOG_LEVEL: INFO
+
+Resources:
+  BucketRapports:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub cliniflow-rapports-${AWS::AccountId}-${AWS::Region}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+
+  ValiderExportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Vérifie l'existence et le format de l'export quotidien des rendez-vous.
+      Handler: valider_export.app.handler
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref BucketRapports
+
+  GenererRapportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Calcule les statistiques du jour et écrit les rapports JSON et CSV.
+      Handler: generer_rapport.app.handler
+      MemorySize: 512
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref BucketRapports
+
+  # Groupes de journaux créés explicitement pour fixer la rétention à 30 jours.
+  # Sans eux, Lambda crée le groupe à la première invocation avec une rétention infinie.
+  ValiderExportLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ValiderExportFunction}
+      RetentionInDays: 30
+
+  GenererRapportLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GenererRapportFunction}
+      RetentionInDays: 30
+
+  RapportQuotidienStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: statemachine/rapport_quotidien.asl.json
+      DefinitionSubstitutions:
+        ValiderExportArn: !GetAtt ValiderExportFunction.Arn
+        GenererRapportArn: !GetAtt GenererRapportFunction.Arn
+        BucketName: !Ref BucketRapports
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ValiderExportFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref GenererRapportFunction
+      Events:
+        ChaqueMatin:
+          Type: Schedule
+          Properties:
+            Description: Lance le rapport chaque jour à 6 h UTC.
+            # Les expressions cron d'EventBridge sont toujours évaluées en UTC.
+            Schedule: cron(0 6 * * ? *)
+            # Entrée volontairement sans clé : la machine à états calcule
+            # exports/AAAA-MM-JJ.json à partir de $$.Execution.StartTime.
+            Input: '{"declencheur": "planificateur"}'
+
+  SujetAlertes:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: !If
+        - AvecCourriel
+        - - Protocol: email
+            Endpoint: !Ref CourrielAlerte
+        - !Ref AWS::NoValue
+
+  AlarmeExecutionsEchouees:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Au moins une exécution du rapport quotidien a échoué.
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions:
+        - Name: StateMachineArn
+          Value: !Ref RapportQuotidienStateMachine
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref SujetAlertes
+
+Outputs:
+  BucketRapports:
+    Description: Bucket qui contient les exports et les rapports.
+    Value: !Ref BucketRapports
+  StateMachineArn:
+    Description: ARN de la machine à états du rapport quotidien.
+    Value: !Ref RapportQuotidienStateMachine
+  ValiderExportFunctionName:
+    Value: !Ref ValiderExportFunction
+  GenererRapportFunctionName:
+    Value: !Ref GenererRapportFunction

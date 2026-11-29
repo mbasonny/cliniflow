@@ -1,0 +1,6 @@
+# Chaque demande de fusion qui touche ces chemins exige l'approbation de leur responsable.
+*                       @sonnymba
+/backend/               @sonnymba
+/backend/src/main/resources/db/migration/  @sonnymba
+/k8s/                   @sonnymba
+/.github/workflows/     @sonnymba

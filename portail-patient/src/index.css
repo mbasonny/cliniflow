@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+/* Le focus doit rester bien visible pour la navigation au clavier. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-sky-600);
+    outline-offset: 2px;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}

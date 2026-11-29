@@ -1,0 +1,104 @@
+{
+  "Comment": "Rapport quotidien des rendez-vous CliniFlow. Si l'entrée ne contient pas de clé, la clé du jour est calculée à partir de la date de démarrage de l'exécution (UTC).",
+  "StartAt": "EntreeFournie",
+  "States": {
+    "EntreeFournie": {
+      "Type": "Choice",
+      "Comment": "Un démarrage manuel peut fournir bucket et cle; le démarrage planifié n'en fournit pas.",
+      "Choices": [
+        {
+          "And": [
+            { "Variable": "$.cle", "IsPresent": true },
+            { "Variable": "$.bucket", "IsPresent": true }
+          ],
+          "Next": "ValiderExport"
+        }
+      ],
+      "Default": "CalculerCleDuJour"
+    },
+    "CalculerCleDuJour": {
+      "Type": "Pass",
+      "Comment": "$$.Execution.StartTime ressemble à 2026-11-03T06:00:00.123Z; la partie avant le T donne la date.",
+      "Parameters": {
+        "bucket": "${BucketName}",
+        "cle.$": "States.Format('exports/{}.json', States.ArrayGetItem(States.StringSplit($$.Execution.StartTime, 'T'), 0))"
+      },
+      "Next": "ValiderExport"
+    },
+    "ValiderExport": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ValiderExportArn}",
+        "Payload.$": "$"
+      },
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["ExportInvalideError"],
+          "ResultPath": "$.erreur",
+          "Next": "EchecValidation"
+        }
+      ],
+      "Next": "VerifierNombre"
+    },
+    "VerifierNombre": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.nombre",
+          "NumericEquals": 0,
+          "Next": "AucunRendezVous"
+        }
+      ],
+      "Default": "GenererRapport"
+    },
+    "GenererRapport": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${GenererRapportArn}",
+        "Payload.$": "$"
+      },
+      "OutputPath": "$.Payload",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "End": true
+    },
+    "AucunRendezVous": {
+      "Type": "Succeed",
+      "Comment": "L'export est valide mais vide : aucun rapport n'est produit."
+    },
+    "EchecValidation": {
+      "Type": "Fail",
+      "Error": "ExportInvalide",
+      "CausePath": "$.erreur.Cause"
+    }
+  }
+}
