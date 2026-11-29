@@ -30,7 +30,7 @@
     <modules>
         <module>cliniflow-contrats</module>
         <module>lambda-rapports</module>
-        <!--b-->
+        <module>backend</module>
         <!--n-->
     </modules>
 
@@ -43,6 +43,8 @@
         <jacoco.version>0.8.12</jacoco.version>
         <aws-lambda-core.version>1.2.3</aws-lambda-core.version>
         <aws-sdk.version>2.29.52</aws-sdk.version>
+        <!-- 1.21.4 : compatible avec Docker Engine 29 (API minimale 1.44). -->
+        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
     <dependencyManagement>

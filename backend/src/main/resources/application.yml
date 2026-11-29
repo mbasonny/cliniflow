@@ -1,10 +1,19 @@
+# Configuration commune. Toutes les valeurs sensibles viennent de variables d'environnement ;
+# les valeurs par défaut ne conviennent qu'au développement local.
+server:
+  port: ${PORT:8103}
+  shutdown: graceful
+  forward-headers-strategy: framework
+
 spring:
   application:
     name: cliniflow-api
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/cliniflow}
+    url: ${DB_URL:jdbc:postgresql://localhost:55103/cliniflow}
     username: ${DB_USER:cliniflow}
     password: ${DB_PASSWORD:cliniflow}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
   jpa:
     # Le schéma appartient à Flyway : Hibernate vérifie seulement qu'il correspond aux entités.
     hibernate:
@@ -18,7 +27,8 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
   cache:
-    type: redis
+    # « redis » en Docker / Kubernetes ; « simple » (en mémoire) en développement.
+    type: ${CACHE_TYPE:simple}
     redis:
       time-to-live: 10m
   kafka:
@@ -30,20 +40,34 @@ spring:
         enable.idempotence: true
         # Sans cette limite, un Kafka indisponible bloquerait la requête HTTP 60 secondes.
         max.block.ms: 5000
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/cliniflow}
+    consumer:
+      group-id: cliniflow-api
+      auto-offset-reset: earliest
 
 cliniflow:
+  securite:
+    # demo : l'API émet elle-même des jetons signés RS256 pour les comptes de démonstration (aucun service externe).
+    # keycloak : l'API est un pur serveur de ressources OAuth2 et fait confiance à Keycloak.
+    mode: ${SECURITY_MODE:demo}
+    emetteur: ${JWT_ISSUER:http://localhost:8103/cliniflow-demo}
+    duree-jeton: 8h
   kafka:
-    sujet-rendezvous-confirmes: rendezvous.confirmes
+    # false : les avis sont « envoyés » par l'adaptateur bac à sable local, sans courtier.
+    enabled: ${KAFKA_ENABLED:false}
   cors:
-    origines-autorisees: ${CORS_ORIGINS:http://localhost:4200,http://localhost:5173}
+    origines-autorisees: ${CORS_ORIGINS:http://localhost:4303}
   clinique:
+    nom: Clinique de démonstration CliniFlow
     heure-ouverture: "08:00"
     heure-fermeture: "17:00"
+    professionnels:
+      - Dre Martin
+      - Dr Ngono
+      - Inf. Bouchard
+      - Dre Tremblay-Essomba
+  demo:
+    # Crée des rendez-vous et des appels datés autour d'aujourd'hui pour que la démonstration paraisse vivante.
+    donnees-relatives: ${DEMO_DATA:true}
 
 management:
   endpoints:
@@ -54,6 +78,9 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    redis:
+      enabled: ${REDIS_HEALTH:false}
   metrics:
     tags:
       application: ${spring.application.name}
@@ -64,3 +91,4 @@ management:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+    persist-authorization: true

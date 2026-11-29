@@ -14,6 +14,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -52,6 +53,16 @@ public class RendezVous {
     @Version
     private Long version;
 
+    /** Niveau de triage (1 à 5) de la consultation téléphonique d'origine, s'il y en a une. */
+    @Column(name = "niveau_triage")
+    private Short niveauTriage;
+
+    @Column(name = "appel_id")
+    private Long appelId;
+
+    @Column(name = "cree_le", nullable = false, updatable = false)
+    private Instant creeLe = Instant.now();
+
     protected RendezVous() {
     }
 
@@ -63,12 +74,22 @@ public class RendezVous {
         this.professionnel = professionnel;
     }
 
+    /** Rattache le rendez-vous à la consultation téléphonique qui l'a recommandé. */
+    public void rattacherAuTriage(Long appelId, Integer niveau) {
+        this.appelId = appelId;
+        this.niveauTriage = niveau == null ? null : niveau.shortValue();
+    }
+
     public void confirmer() {
         changerStatut(StatutRendezVous.CONFIRME);
     }
 
     public void annuler() {
         changerStatut(StatutRendezVous.ANNULE);
+    }
+
+    public void completer() {
+        changerStatut(StatutRendezVous.COMPLETE);
     }
 
     private void changerStatut(StatutRendezVous cible) {
@@ -105,5 +126,13 @@ public class RendezVous {
 
     public StatutRendezVous getStatut() {
         return statut;
+    }
+
+    public Integer getNiveauTriage() {
+        return niveauTriage == null ? null : niveauTriage.intValue();
+    }
+
+    public Long getAppelId() {
+        return appelId;
     }
 }

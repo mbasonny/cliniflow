@@ -1,6 +1,7 @@
 package com.cliniflow.rendezvous;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,6 +17,9 @@ public interface RendezVousRepository extends JpaRepository<RendezVous, Long> {
 
     @EntityGraph(attributePaths = "patient")
     List<RendezVous> findByPatientIdOrderByDebutDesc(Long patientId);
+
+    @EntityGraph(attributePaths = "patient")
+    List<RendezVous> findTop6ByFinGreaterThanAndStatutInOrderByDebut(LocalDateTime apres, Collection<StatutRendezVous> statuts);
 
     /**
      * Deux plages [a, b) et [c, d) se chevauchent si a < d et b > c.

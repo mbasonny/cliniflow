@@ -81,7 +81,7 @@ public class Appel {
     }
 
     /** Constructeur utilisé par AppelService; les signes vitaux sont copiés depuis la requête validée. */
-    Appel(Instant recuLe, Patient patient, String nomAppelant, String telephoneAppelant, String motif, String notes,
+    public Appel(Instant recuLe, Patient patient, String nomAppelant, String telephoneAppelant, String motif, String notes,
           int age, int frequenceCardiaque, int saturationOxygene, double temperature, int douleur,
           EtatConscience etatConscience, int niveau, Orientation orientation, String infirmiere) {
         this.recuLe = recuLe;

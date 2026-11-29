@@ -5,31 +5,33 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.4.1</version>
-        <relativePath/>
+        <groupId>com.cliniflow</groupId>
+        <artifactId>cliniflow-parent</artifactId>
+        <version>1.0.0</version>
     </parent>
 
-    <groupId>com.cliniflow</groupId>
     <artifactId>cliniflow-api</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
     <name>CliniFlow API</name>
     <description>API de gestion des patients, des rendez-vous et du triage</description>
 
     <properties>
-        <java.version>21</java.version>
-        <springdoc.version>2.7.0</springdoc.version>
-        <cucumber.version>7.20.1</cucumber.version>
-        <logstash-encoder.version>8.0</logstash-encoder.version>
-        <jacoco.version>0.8.12</jacoco.version>
         <!-- Seuil minimal de couverture des lignes, vérifié par JaCoCo pendant mvn verify -->
-        <couverture.minimale>0.60</couverture.minimale>
+        <couverture.minimale>0.70</couverture.minimale>
         <sonar.projectKey>cliniflow-api</sonar.projectKey>
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <dependencies>
+        <!-- Modules internes : contrat des événements Kafka et fonctions Lambda du rapport quotidien -->
+        <dependency>
+            <groupId>com.cliniflow</groupId>
+            <artifactId>cliniflow-contrats</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.cliniflow</groupId>
+            <artifactId>lambda-rapports</artifactId>
+        </dependency>
+
         <!-- Web, validation et supervision -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -153,18 +155,28 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <jvmArguments>-Xmx512m</jvmArguments>
+                </configuration>
             </plugin>
 
             <!-- Tests unitaires et Cucumber : classes *Test -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- @{argLine} conserve l'agent JaCoCo ; le tas est plafonné pour les machines modestes et la CI. -->
+                    <argLine>@{argLine} -Xmx512m -XX:+EnableDynamicAgentLoading</argLine>
+                </configuration>
             </plugin>
 
             <!-- Tests d'intégration avec Testcontainers : classes *IT, exécutées pendant mvn verify -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -Xmx512m -XX:+EnableDynamicAgentLoading</argLine>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>
@@ -179,7 +191,6 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>${jacoco.version}</version>
                 <executions>
                     <execution>
                         <id>preparer-agent</id>
@@ -205,6 +216,7 @@
                             <excludes>
                                 <exclude>com/cliniflow/CliniflowApplication.class</exclude>
                                 <exclude>com/cliniflow/config/**</exclude>
+                                <exclude>com/cliniflow/demo/**</exclude>
                             </excludes>
                             <rules>
                                 <rule>

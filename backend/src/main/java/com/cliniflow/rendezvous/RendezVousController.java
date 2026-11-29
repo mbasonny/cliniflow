@@ -1,6 +1,7 @@
 package com.cliniflow.rendezvous;
 
 import com.cliniflow.config.AccesPatient;
+import com.cliniflow.rendezvous.dto.Disponibilite;
 import com.cliniflow.rendezvous.dto.RendezVousRequest;
 import com.cliniflow.rendezvous.dto.RendezVousResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,6 +65,20 @@ public class RendezVousController {
     public RendezVousResponse confirmer(@PathVariable Long id) {
         // Réservé au personnel par SecuriteConfig.
         return service.confirmer(id);
+    }
+
+    @PostMapping("/{id}/completion")
+    @Operation(summary = "Marquer un rendez-vous comme complété")
+    public RendezVousResponse completer(@PathVariable Long id) {
+        return service.completer(id);
+    }
+
+    @GetMapping("/disponibilites")
+    @Operation(summary = "Plages libres de 30 minutes pour une journée")
+    public List<Disponibilite> disponibilites(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String professionnel) {
+        return service.disponibilites(date, professionnel);
     }
 
     /** Pour un patient, patientAutorise renvoie son propre dossier; le service vérifie que le rendez-vous lui appartient. */

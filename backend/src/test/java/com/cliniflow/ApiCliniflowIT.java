@@ -10,19 +10,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
  * Test d'intégration de bout en bout côté serveur : vrai PostgreSQL dans Docker (Testcontainers),
@@ -32,17 +33,30 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class ApiCliniflowIT {
-
-    @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
-
-    static {
-        POSTGRES.start();
-    }
+class ApiCliniflowIT implements PostgresTestcontainer {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper json;
+
+    /** Prochain jour ouvrable à 10 h : toujours dans le futur et dans les heures d'ouverture. */
+    private static LocalDateTime prochainCreneau(int heure) {
+        LocalDate jour = LocalDate.now(ZoneId.of("America/Toronto")).plusDays(1);
+        while (jour.getDayOfWeek() == DayOfWeek.SATURDAY || jour.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            jour = jour.plusDays(1);
+        }
+        return jour.atTime(heure, 0);
+    }
+
+    private String connexion(String utilisateur, String motDePasse) throws Exception {
+        String reponse = mvc.perform(post("/api/auth/jeton").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nomUtilisateur\":\"" + utilisateur + "\",\"motDePasse\":\"" + motDePasse + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(reponse).get("accessToken").asText();
+    }
 
     private static JwtRequestPostProcessor utilisateur(String nom, String role) {
         return jwt().jwt(j -> j.claim("preferred_username", nom))
@@ -155,5 +169,104 @@ class ApiCliniflowIT {
     @Test
     void laSondeDeSanteEstPublique() throws Exception {
         mvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
+    }
+
+    @Test
+    void unCompteDeDemonstrationObtientUnJetonSigneQueLApiAccepte() throws Exception {
+        String jeton = connexion("medecin.demo", "Demo123!");
+
+        mvc.perform(get("/api/moi").header("Authorization", "Bearer " + jeton))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nomUtilisateur").value("medecin.demo"))
+                .andExpect(jsonPath("$.roles[0]").value("MEDECIN"));
+        mvc.perform(get("/fhir/Patient/2").header("Authorization", "Bearer " + jeton))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void unMauvaisMotDePasseEstRefuse() throws Exception {
+        mvc.perform(post("/api/auth/jeton").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nomUtilisateur\":\"admin.demo\",\"motDePasse\":\"faux\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Connexion refusée"));
+    }
+
+    @Test
+    void unJetonFalsifieEstRefuseAvecUnProblemDetail() throws Exception {
+        mvc.perform(get("/api/patients").header("Authorization", "Bearer eyJhbGciOiJSUzI1NiJ9.e30.c2lnbmF0dXJl"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void laConfirmationDUnRendezVousProduitLesAvisDuBacASable() throws Exception {
+        String corps = json.writeValueAsString(java.util.Map.of("patientId", 4, "debut", prochainCreneau(10).toString(),
+                "dureeMinutes", 30, "motif", "Bilan annuel", "professionnel", "Dr Ngono"));
+        String cree = mvc.perform(post("/api/rendez-vous").with(utilisateur("accueil.demo", "ACCUEIL"))
+                        .contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statut").value("PLANIFIE"))
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(cree).get("id").asLong();
+
+        mvc.perform(post("/api/rendez-vous/" + id + "/confirmation").with(utilisateur("accueil.demo", "ACCUEIL")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("CONFIRME"));
+
+        mvc.perform(get("/api/avis").param("rendezVousId", String.valueOf(id)).with(utilisateur("accueil.demo", "ACCUEIL")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[*].canal", hasItem("SMS")))
+                .andExpect(jsonPath("$[*].fournisseur", hasItem("sandbox-local")))
+                .andExpect(jsonPath("$[?(@.canal == 'COURRIEL')].destinataireMasque", hasItem("a***@example.com")));
+
+        // Un deuxième rendez-vous du même professionnel sur la même plage est refusé par la chaîne de validation.
+        mvc.perform(post("/api/rendez-vous").with(utilisateur("accueil.demo", "ACCUEIL"))
+                        .contentType(MediaType.APPLICATION_JSON).content(corps.replace("\"patientId\":4", "\"patientId\":3")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("chevauchement"));
+    }
+
+    @Test
+    void unPatientReserveDansUnePlageLibre() throws Exception {
+        LocalDateTime creneau = prochainCreneau(14);
+        mvc.perform(get("/api/rendez-vous/disponibilites").param("date", creneau.toLocalDate().toString())
+                        .param("professionnel", "Dre Martin").with(patient(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].debut", hasItem(creneau + ":00")));
+
+        String corps = json.writeValueAsString(java.util.Map.of("patientId", 1, "debut", creneau.toString(),
+                "dureeMinutes", 30, "motif", "Renouvellement", "professionnel", "Dre Martin"));
+        mvc.perform(post("/api/rendez-vous").with(patient(2)).contentType(MediaType.APPLICATION_JSON).content(corps))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void leRapportQuotidienParcourtLaMachineAEtats() throws Exception {
+        mvc.perform(post("/api/rapports/quotidien").param("date", "2026-11-03").with(utilisateur("admin.demo", "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("SUCCES"))
+                .andExpect(jsonPath("$.etapes[*].nom", hasItem("GenererRapport")))
+                .andExpect(jsonPath("$.rapport.nombreRendezVous").value(3))
+                .andExpect(jsonPath("$.rapport.parStatut.CONFIRME").value(1))
+                .andExpect(jsonPath("$.csv").value(org.hamcrest.Matchers.startsWith("categorie,cle,valeur")));
+
+        mvc.perform(post("/api/rapports/quotidien").param("date", "2026-01-04").with(utilisateur("admin.demo", "ADMIN")))
+                .andExpect(jsonPath("$.statut").value("AUCUN_RENDEZ_VOUS"));
+    }
+
+    @Test
+    void leTableauDeBordEstReserveAuPersonnel() throws Exception {
+        mvc.perform(get("/api/tableau-de-bord").with(utilisateur("accueil.demo", "ACCUEIL")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.patients").isNumber());
+        mvc.perform(get("/api/tableau-de-bord").with(patient(1))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void uneRouteInconnueRenvoieUn404Propre() throws Exception {
+        mvc.perform(get("/api/inexistant").with(utilisateur("admin.demo", "ADMIN")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Ressource introuvable"));
     }
 }

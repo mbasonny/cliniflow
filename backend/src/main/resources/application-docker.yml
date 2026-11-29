@@ -1,0 +1,11 @@
+# Profil utilisé par docker compose : Redis pour le cache, Kafka pour les événements, journaux JSON.
+spring:
+  cache:
+    type: redis
+cliniflow:
+  kafka:
+    enabled: true
+management:
+  health:
+    redis:
+      enabled: true

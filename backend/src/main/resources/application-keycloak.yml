@@ -1,0 +1,12 @@
+# Profil « keycloak » : les jetons sont émis par Keycloak (royaume cliniflow).
+# L'émetteur est l'adresse vue par le navigateur ; les clés publiques sont lues sur le réseau interne.
+cliniflow:
+  securite:
+    mode: keycloak
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:4303/realms/cliniflow}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://keycloak:8080/realms/cliniflow/protocol/openid-connect/certs}
