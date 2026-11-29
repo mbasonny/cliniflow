@@ -22,7 +22,7 @@ spec:
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/path: /actuator/prometheus
-        prometheus.io/port: "8080"
+        prometheus.io/port: "8103"
     spec:
       securityContext:
         runAsNonRoot: true
@@ -30,7 +30,7 @@ spec:
         - name: api
           image: ghcr.io/sonnymba/cliniflow-api:latest
           ports:
-            - containerPort: 8080
+            - containerPort: 8103
           envFrom:
             - configMapRef:
                 name: cliniflow-api-config
@@ -44,14 +44,14 @@ spec:
               memory: 768Mi
           # Spring Boot expose ces sondes grâce à management.endpoint.health.probes.enabled.
           startupProbe:
-            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            httpGet: { path: /actuator/health/liveness, port: 8103 }
             failureThreshold: 30
             periodSeconds: 5
           livenessProbe:
-            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            httpGet: { path: /actuator/health/liveness, port: 8103 }
             periodSeconds: 10
           readinessProbe:
-            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            httpGet: { path: /actuator/health/readiness, port: 8103 }
             periodSeconds: 5
           securityContext:
             allowPrivilegeEscalation: false

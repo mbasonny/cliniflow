@@ -1,0 +1,58 @@
+# Interface Angular servie par nginx ; nginx relaie /api vers le service cliniflow-api.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cliniflow-web
+  labels:
+    app: cliniflow-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cliniflow-web
+  template:
+    metadata:
+      labels:
+        app: cliniflow-web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/sonnymba/cliniflow-web:latest
+          ports:
+            - containerPort: 80
+          env:
+            - { name: AUTH_MODE, value: keycloak }
+            - { name: API_UPSTREAM, value: "http://cliniflow-api" }
+            # Adresse du DNS du cluster (kube-dns) : à adapter selon la distribution.
+            - { name: NGINX_RESOLVER, value: "10.96.0.10" }
+            - { name: KEYCLOAK_URL, value: "https://auth.cliniflow.example/" }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: 80 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cliniflow-web
+spec:
+  selector:
+    app: cliniflow-web
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cliniflow
+spec:
+  rules:
+    - host: cliniflow.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: cliniflow-web, port: { number: 80 } }

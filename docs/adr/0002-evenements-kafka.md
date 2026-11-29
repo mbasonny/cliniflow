@@ -10,12 +10,15 @@ L'API ne doit pas annoncer une confirmation qui n'a pas été enregistrée.
 
 ## Décision
 
-- Le service publie un événement de domaine Spring (`RendezVousConfirmeEvent`).
+- Le service publie un événement de domaine Spring (`RendezVousConfirme`, du module `cliniflow-contrats`).
 - Un abonné annoté `@TransactionalEventListener(phase = AFTER_COMMIT)` l'envoie sur le sujet Kafka
   `rendezvous.confirmes`, avec l'identifiant du rendez-vous comme clé (ordre garanti par rendez-vous).
 - Le producteur est idempotent (`enable.idempotence=true`, `acks=all`).
-- Le consommateur Node.js ignore un `evenementId` déjà traité et envoie les messages invalides
-  vers `rendezvous.confirmes.dlq`.
+- Le service de notifications (Spring Kafka) ignore un `evenementId` déjà traité, réessaie un envoi en échec,
+  puis envoie les messages invalides vers `rendezvous.confirmes.dlq` (`DeadLetterPublishingRecoverer`).
+- Chaque envoi produit un compte rendu sur `notifications.envoyees`, que l'API consomme pour tenir le journal
+  des avis (`avis_patient`, unique par `evenement_id` + `canal`, donc idempotent).
+- Sans Kafka (`KAFKA_ENABLED=false`, mode développement), un adaptateur local remplit le même journal.
 
 ## Conséquences et limite connue
 

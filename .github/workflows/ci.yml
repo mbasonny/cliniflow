@@ -1,6 +1,6 @@
 # Intégration et déploiement continus avec GitHub Actions.
-# Sur chaque demande de fusion : compilation et tests de tous les composants, en parallèle.
-# Sur main seulement : images Docker publiées, puis mise à jour du manifeste suivi par Argo CD.
+# Sur chaque demande de fusion : tests Java (réacteur Maven complet) et Angular, validation de l'infrastructure.
+# Sur main seulement : images Docker publiées sur GHCR, puis mise à jour du manifeste suivi par Argo CD.
 name: CI
 
 on:
@@ -11,16 +11,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  backend:
-    name: API Java
+  java:
+    name: Java 21 (contrats, Lambda, API, notifications)
     runs-on: ubuntu-latest
     env:
-      # Déclaré au niveau du job pour que la condition de l'étape SonarQube puisse le lire.
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,105 +30,77 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      # verify lance les tests unitaires, Cucumber, les tests d'intégration (Docker est disponible
-      # sur les machines ubuntu-latest, donc Testcontainers fonctionne) et le seuil JaCoCo.
-      - run: mvn -B verify
-      - name: Analyse SonarQube
+      # verify : tests unitaires, Cucumber, Kafka embarqué, tests d'intégration Testcontainers
+      # (Docker est disponible sur ubuntu-latest) et seuil de couverture JaCoCo de l'API.
+      - run: ./mvnw -B verify
+      - name: Analyse SonarQube (si un jeton est configuré)
         if: env.SONAR_TOKEN != ''
         env:
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-        run: mvn -B sonar:sonar -Dsonar.host.url=$SONAR_HOST_URL
+        run: ./mvnw -B -DskipTests sonar:sonar -Dsonar.host.url=$SONAR_HOST_URL
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rapports-backend
+          name: rapports-java
           path: |
             backend/target/site/jacoco
             backend/target/cucumber.html
+            **/target/surefire-reports
+            **/target/failsafe-reports
 
-  frontend-admin:
-    name: Console Angular
+  frontend:
+    name: Angular 19
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend-admin
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: frontend-admin/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run test:ci
-      - run: npm run build
+      - run: npx ng build
 
-  portail-patient:
-    name: Portail React
+  infrastructure:
+    name: Infrastructure (Compose, Kubernetes, SAM)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: portail-patient
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: portail-patient/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-
-  notification-service:
-    name: Service de notifications
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: notification-service
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: notification-service/package-lock.json
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-
-  lambda-rapports:
-    name: Lambda Python
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: lambda-rapports
-    steps:
-      - uses: actions/checkout@v4
+      - name: docker compose config
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.keycloak.yml config --quiet
+      - name: kustomize build
+        run: kubectl kustomize k8s/overlays/dev > /dev/null
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
-      - run: cfn-lint template.yaml
+      - name: cfn-lint (modèle SAM et machine à états)
+        run: |
+          pip install cfn-lint
+          cfn-lint lambda-rapports/template.yaml
 
   images:
     name: Images Docker
-    if: github.ref == 'refs/heads/main'
-    needs: [backend, frontend-admin, portail-patient, notification-service, lambda-rapports]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [java, frontend, infrastructure]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     strategy:
       matrix:
-        composant:
-          - { dossier: backend, image: cliniflow-api }
-          - { dossier: notification-service, image: cliniflow-notification }
-          - { dossier: frontend-admin, image: cliniflow-admin }
-          - { dossier: portail-patient, image: cliniflow-portail }
+        include:
+          - { nom: cliniflow-api, dockerfile: backend/Dockerfile, contexte: . }
+          - { nom: cliniflow-notification, dockerfile: notification-service/Dockerfile, contexte: . }
+          - { nom: cliniflow-web, dockerfile: frontend/Dockerfile, contexte: frontend }
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -136,12 +108,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.composant.dossier }}
+          context: ${{ matrix.contexte }}
+          file: ${{ matrix.dockerfile }}
           push: true
-          # L'étiquette est le SHA du commit : chaque image se rattache à une version précise du code.
-          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.composant.image }}:${{ github.sha }}
+          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.nom }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.nom }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.nom }}
 
-  deploiement-dev:
+  gitops:
     name: Mise à jour du manifeste (GitOps)
     needs: images
     runs-on: ubuntu-latest
@@ -152,10 +126,12 @@ jobs:
       - name: Nouvelle étiquette d'image dans l'overlay dev
         working-directory: k8s/overlays/dev
         run: |
-          kustomize edit set image ghcr.io/sonnymba/cliniflow-api=ghcr.io/${{ github.repository_owner }}/cliniflow-api:${{ github.sha }}
+          for image in cliniflow-api cliniflow-notification cliniflow-web; do
+            kustomize edit set image "ghcr.io/sonnymba/${image}=ghcr.io/sonnymba/${image}:${GITHUB_SHA}"
+          done
       - name: Commit pour Argo CD
         run: |
-          git config user.name "cliniflow-ci"
-          git config user.email "ci@users.noreply.github.com"
-          git commit -am "deploiement(dev): cliniflow-api ${{ github.sha }} [skip ci]" || echo "Rien à déployer"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploiement(dev): ${GITHUB_SHA::7} [skip ci]" || echo "Aucun changement"
           git push

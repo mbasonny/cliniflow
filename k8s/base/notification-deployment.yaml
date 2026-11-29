@@ -1,0 +1,50 @@
+# Service de notifications : consommateur Kafka sans trafic HTTP entrant (seulement les sondes et les métriques).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cliniflow-notification
+  labels:
+    app: cliniflow-notification
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cliniflow-notification
+  template:
+    metadata:
+      labels:
+        app: cliniflow-notification
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: notification
+          image: ghcr.io/sonnymba/cliniflow-notification:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - { name: SPRING_PROFILES_ACTIVE, value: json }
+            - { name: KAFKA_BROKERS, value: "kafka:9092" }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 384Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            failureThreshold: 30
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}

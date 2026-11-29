@@ -6,7 +6,8 @@
 
   Lancer en mode non graphique (le mode graphique sert seulement à concevoir le plan) :
     jmeter -n -t perf/jmeter/cliniflow-charge.jmx -Jutilisateurs=20 -Jduree=120 -l resultats.jtl -e -o rapport
-  Propriétés : hote, port, hoteKeycloak, portKeycloak, utilisateurs, montee, duree.
+  Propriétés : hote, port (8103 = API directe, 4303 = via nginx), motDePasse, utilisateurs, montee, duree.
+  Le jeton vient du point de connexion de démonstration POST /api/auth/jeton (mode demo de l'API).
 -->
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
   <hashTree>
@@ -21,7 +22,7 @@
           </elementProp>
           <elementProp name="port" elementType="Argument">
             <stringProp name="Argument.name">port</stringProp>
-            <stringProp name="Argument.value">${__P(port,8080)}</stringProp>
+            <stringProp name="Argument.value">${__P(port,8103)}</stringProp>
           </elementProp>
         </collectionProp>
       </elementProp>
@@ -41,7 +42,7 @@
       </ConfigTestElement>
       <hashTree/>
 
-      <!-- 1. Préparation : un seul fil obtient un jeton Keycloak et le partage par une propriété JMeter -->
+      <!-- 1. Préparation : un seul fil obtient un jeton (mode démo de l'API) et le partage par une propriété JMeter -->
       <SetupThreadGroup guiclass="SetupThreadGroupGui" testclass="SetupThreadGroup" testname="Préparation : jeton">
         <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
         <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController">
@@ -53,45 +54,36 @@
       </SetupThreadGroup>
       <hashTree>
         <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Obtenir un jeton">
-          <stringProp name="HTTPSampler.domain">${__P(hoteKeycloak,localhost)}</stringProp>
-          <stringProp name="HTTPSampler.port">${__P(portKeycloak,8180)}</stringProp>
+          <stringProp name="HTTPSampler.domain">${hote}</stringProp>
+          <stringProp name="HTTPSampler.port">${port}</stringProp>
           <stringProp name="HTTPSampler.protocol">http</stringProp>
-          <stringProp name="HTTPSampler.path">/realms/cliniflow/protocol/openid-connect/token</stringProp>
+          <stringProp name="HTTPSampler.path">/api/auth/jeton</stringProp>
           <stringProp name="HTTPSampler.method">POST</stringProp>
           <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
-          <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments">
+          <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
             <collectionProp name="Arguments.arguments">
-              <elementProp name="grant_type" elementType="HTTPArgument">
-                <boolProp name="HTTPArgument.always_encode">true</boolProp>
-                <stringProp name="Argument.name">grant_type</stringProp>
-                <stringProp name="Argument.value">password</stringProp>
-                <boolProp name="HTTPArgument.use_equals">true</boolProp>
-              </elementProp>
-              <elementProp name="client_id" elementType="HTTPArgument">
-                <boolProp name="HTTPArgument.always_encode">true</boolProp>
-                <stringProp name="Argument.name">client_id</stringProp>
-                <stringProp name="Argument.value">cliniflow-admin</stringProp>
-                <boolProp name="HTTPArgument.use_equals">true</boolProp>
-              </elementProp>
-              <elementProp name="username" elementType="HTTPArgument">
-                <boolProp name="HTTPArgument.always_encode">true</boolProp>
-                <stringProp name="Argument.name">username</stringProp>
-                <stringProp name="Argument.value">infirmier.demo</stringProp>
-                <boolProp name="HTTPArgument.use_equals">true</boolProp>
-              </elementProp>
-              <elementProp name="password" elementType="HTTPArgument">
-                <boolProp name="HTTPArgument.always_encode">true</boolProp>
-                <stringProp name="Argument.name">password</stringProp>
-                <stringProp name="Argument.value">${__P(motDePasse,Demo123!)}</stringProp>
-                <boolProp name="HTTPArgument.use_equals">true</boolProp>
+              <elementProp name="" elementType="HTTPArgument">
+                <boolProp name="HTTPArgument.always_encode">false</boolProp>
+                <stringProp name="Argument.value">{"nomUtilisateur":"infirmier.demo","motDePasse":"${__P(motDePasse,Demo123!)}"}</stringProp>
+                <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>
           </elementProp>
         </HTTPSamplerProxy>
         <hashTree>
-          <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extraire access_token">
+          <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="JSON">
+            <collectionProp name="HeaderManager.headers">
+              <elementProp name="" elementType="Header">
+                <stringProp name="Header.name">Content-Type</stringProp>
+                <stringProp name="Header.value">application/json</stringProp>
+              </elementProp>
+            </collectionProp>
+          </HeaderManager>
+          <hashTree/>
+          <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extraire accessToken">
             <stringProp name="JSONPostProcessor.referenceNames">jeton</stringProp>
-            <stringProp name="JSONPostProcessor.jsonPathExprs">$.access_token</stringProp>
+            <stringProp name="JSONPostProcessor.jsonPathExprs">$.accessToken</stringProp>
             <stringProp name="JSONPostProcessor.match_numbers">1</stringProp>
             <stringProp name="JSONPostProcessor.defaultValues">AUCUN_JETON</stringProp>
           </JSONPostProcessor>

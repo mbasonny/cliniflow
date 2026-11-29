@@ -6,18 +6,21 @@ Ce document fixe les échanges entre les composants. Toute modification passe pa
 
 | Composant | Adresse |
 |---|---|
-| API Spring Boot | http://localhost:8080 |
-| Keycloak | http://localhost:8180 (royaume `cliniflow`) |
-| Console d'administration Angular | http://localhost:4200 |
-| Portail patient React | http://localhost:5173 |
-| Service de notifications Node.js | http://localhost:3001 |
-| Kafka | localhost:9092 |
+| Interface Angular (Compose : nginx ; développement : `ng serve`) | http://localhost:4303 |
+| API Spring Boot (développement) ; en Compose, relayée par nginx sur 4303 | http://localhost:8103 |
+| Swagger UI | http://localhost:4303/swagger-ui.html |
+| PostgreSQL 17 | localhost:55103 |
+| Keycloak (surcharge `docker-compose.keycloak.yml`) | http://localhost:4303/realms/cliniflow |
+| Kafka, Redis, service de notifications | réseau Docker interne seulement |
 
 ## Authentification
 
-Keycloak, royaume `cliniflow`. Rôles de royaume : `ADMIN`, `MEDECIN`, `INFIRMIER`, `ACCUEIL`, `PATIENT`.
-Clients publics (PKCE) : `cliniflow-admin` (Angular) et `cliniflow-portail` (React).
-Chaque appel à l'API porte l'en-tête `Authorization: Bearer <jeton>`.
+Rôles : `ADMIN`, `MEDECIN`, `INFIRMIER`, `ACCUEIL`, `PATIENT`. Chaque appel porte `Authorization: Bearer <jeton>`.
+
+- **Mode démo** (défaut) : `POST /api/auth/jeton` `{ "nomUtilisateur": "infirmier.demo", "motDePasse": "Demo123!" }`
+  renvoie `{ "accessToken": "...", "tokenType": "Bearer", "expiresIn": 28800, "utilisateur": { ... } }`. Clés publiques : `GET /api/auth/jwks`.
+  Liste des comptes : `GET /api/auth/comptes`. Profil courant : `GET /api/moi`.
+- **Mode Keycloak** (profil `keycloak`) : royaume `cliniflow`, client public `cliniflow-web` (code d'autorisation + PKCE).
 
 Utilisateurs de démonstration (mot de passe `Demo123!`) : `admin.demo`, `medecin.demo`, `infirmier.demo`, `accueil.demo`, `patient.demo`.
 
@@ -119,6 +122,21 @@ Une infirmière reçoit un appel, saisit les signes rapportés, le système calc
 [ { "niveau": 2, "nombre": 14, "pourcentage": 23.33, "dureeMoyenneEntreAppelsMinutes": 41.5 } ]
 ```
 
+### Rapport quotidien serverless
+
+- `GET /api/rapports/export?date=2026-11-30` : export JSON du jour, tel que déposé dans S3 (`exports/AAAA-MM-JJ.json`)
+- `POST /api/rapports/quotidien?date=2026-11-30` : exécute la machine à états `rapport_quotidien.asl.json`
+  (ValiderExport → VerifierNombre → GenererRapport) avec le code Java des Lambda ; renvoie `statut`
+  (`SUCCES`, `AUCUN_RENDEZ_VOUS`, `ECHEC`), `etapes`, `rapport` et `csv`. Rôles `ADMIN`, `MEDECIN`.
+
+### Avis aux patients, clinique et tableau de bord
+
+- `GET /api/avis?rendezVousId=10` : journal des avis envoyés (coordonnées masquées). Rôles `ACCUEIL`, `MEDECIN`, `ADMIN`
+- `GET /api/clinique` : heures d'ouverture et professionnels
+- `GET /api/rendez-vous/disponibilites?date=2026-11-30&professionnel=Dre%20Martin` : plages libres de 30 minutes
+- `POST /api/rendez-vous/{id}/completion` : rendez-vous confirmé → complété. Rôles `MEDECIN`, `INFIRMIER`, `ADMIN`
+- `GET /api/tableau-de-bord` : indicateurs du jour pour la console du personnel
+
 ### Migration de données (Access vers PostgreSQL)
 
 - `POST /api/migration/patients` : rôle `ADMIN`, `multipart/form-data`, champ `fichier` (CSV exporté d'Access, séparateur `;`, encodage UTF-8)
@@ -157,3 +175,14 @@ Sujet : `rendezvous.confirmes`. Clé : identifiant du rendez-vous. Valeur JSON :
   "survenuLe": "2026-10-28T13:05:00Z"
 }
 ```
+
+Le service de notifications publie ensuite, pour chaque canal, un compte rendu sur `notifications.envoyees` :
+
+```json
+{ "evenementId": "8c1f0b8e-...", "rendezVousId": 10, "patientId": 1, "canal": "SMS",
+  "destinataireMasque": "***-***-0101", "sujet": "CliniFlow : rendez-vous confirmé", "corps": "Bonjour Julie, ...",
+  "statut": "ENVOYE", "fournisseur": "sandbox-sms", "identifiantFournisseur": "sandbox-sms-...", "erreur": null,
+  "traiteeLe": "2026-11-29T19:18:59Z" }
+```
+
+Les messages invalides partent sur `rendezvous.confirmes.dlq`.

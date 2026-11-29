@@ -14,6 +14,10 @@
     <name>CliniFlow - service de notifications</name>
     <description>Consomme les rendez-vous confirmés (Kafka) et envoie les avis par courriel et SMS</description>
 
+    <properties>
+        <spring-boot.run.skip>false</spring-boot.run.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.cliniflow</groupId>

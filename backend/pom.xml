@@ -15,6 +15,7 @@
     <description>API de gestion des patients, des rendez-vous et du triage</description>
 
     <properties>
+        <spring-boot.run.skip>false</spring-boot.run.skip>
         <!-- Seuil minimal de couverture des lignes, vérifié par JaCoCo pendant mvn verify -->
         <couverture.minimale>0.70</couverture.minimale>
         <sonar.projectKey>cliniflow-api</sonar.projectKey>

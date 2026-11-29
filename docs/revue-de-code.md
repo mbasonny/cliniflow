@@ -17,7 +17,7 @@ personnel : le formatage relève des outils, pas des commentaires.
 - Un utilisateur peut-il agir sur la ressource d'un autre en changeant un identifiant dans l'URL ?
 - Que se passe-t-il si la base, Kafka ou Keycloak ne répond pas ?
 - La migration de base de données est-elle rétrocompatible avec la version précédente de l'API ?
-- Le changement casse-t-il un client (Angular, React, service de notifications) ?
+- Le changement casse-t-il un client (interface Angular, service de notifications, contrats Kafka) ?
 
 ## Formuler un commentaire
 

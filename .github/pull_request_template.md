@@ -9,7 +9,7 @@
 ## Liste de contrôle
 
 - [ ] Les tests unitaires couvrent la nouvelle logique métier
-- [ ] Les tests passent en local (`mvn verify`, `npm test`)
+- [ ] Les tests passent en local (`./mvnw verify`, `npm run test:ci` dans `frontend/`)
 - [ ] Le contrat d'API (`docs/contrat-api.md`) est à jour si une ressource change
 - [ ] Une migration Flyway est ajoutée (jamais une migration existante modifiée)
 - [ ] Aucune donnée personnelle de santé dans les journaux

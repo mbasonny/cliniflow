@@ -1,78 +1,313 @@
-# CliniFlow
+<p align="center">
+  <img src="docs/logo.svg" alt="CliniFlow" width="112" height="112">
+</p>
 
-Mini plateforme de santé construite pour démontrer un développement full stack de bout en bout :
-consultation téléphonique avec aide au triage (contexte de type Info-Santé 8-1-1), gestion des patients
-et des rendez-vous, avis aux patients, rapports et reprise de données depuis un ancien système Access.
+<h1 align="center">CliniFlow</h1>
 
-> Projet de démonstration. Les seuils de triage s'inspirent de l'Échelle canadienne de triage et de gravité,
-> mais ne constituent pas un outil clinique. Toutes les données sont fictives.
+<p align="center">
+  <b>Consultation téléphonique avec aide au triage, rendez-vous, avis aux patients et rapports serverless.</b><br>
+  <i>Phone consultation with triage support, appointments, patient notifications and serverless reports.</i>
+</p>
 
-## Architecture
+<p align="center">
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-0E7C7B">
+  <img alt="Spring Boot 3.4" src="https://img.shields.io/badge/Spring%20Boot-3.4-0E7C7B">
+  <img alt="Angular 19" src="https://img.shields.io/badge/Angular-19-0B3C49">
+  <img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-0B3C49">
+  <img alt="Kafka" src="https://img.shields.io/badge/Kafka-KRaft-0B3C49">
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-5EEAD4">
+</p>
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Page d'accueil CliniFlow / CliniFlow landing page" width="900">
+</p>
+
+> **Démonstration : toutes les données sont fictives.** Les seuils de triage s'inspirent de l'Échelle canadienne
+> de triage et de gravité (ÉTG / CTAS) mais CliniFlow n'est pas un outil clinique.
+> **Demo: all data is fictional.** Triage thresholds are inspired by CTAS; this is not a clinical tool.
+
+---
+
+## FR
+
+### Fonctionnalités
+
+| | |
+|---|---|
+| **Consultation téléphonique (8-1-1)** | L'infirmière saisit les signes rapportés ; deux stratégies de triage (adulte, pédiatrique) proposent un niveau ÉTG de 1 à 5, une orientation, un délai visé et les raisons. L'appel est consigné et peut mener à un rendez-vous. |
+| **Patients et rendez-vous** | Dossiers (NAM masqué, unicité), agenda par professionnel, plages libres de 30 min, chaîne de validation (heures d'ouverture, jour ouvrable, chevauchement → 422), cycle de vie planifié → confirmé → complété / annulé, verrouillage optimiste. |
+| **Avis par courriel et SMS via Kafka** | Chaque confirmation publie `rendezvous.confirmes` (après validation de la transaction). Le service de notifications Spring Boot compose le message dans la langue du patient, l'envoie par des canaux bac à sable, réessaie, isole les messages invalides (DLQ) et publie un compte rendu que l'API consigne de façon idempotente. |
+| **Portail patient bilingue et console du personnel** | Une seule application Angular 19 : page d'accueil FR/EN, console filtrée par rôle (tableau de bord, appels, triage, patients, rendez-vous, avis, rapports, migration) et portail patient FR/EN (mes rendez-vous, réservation, annulation). |
+| **Rapport quotidien serverless** | Step Functions orchestre deux Lambda Java 21 (`ValiderExport`, `GenererRapport`) sur l'export du jour déposé dans S3 → rapport JSON + CSV. En local, l'API exécute le même code en suivant la machine à états, et la console affiche chaque état. |
+| **Reprise de l'ancien système Access** | Import d'un export CSV d'Access : normalisation, mêmes validations que l'API, rapport ligne par ligne. |
+| **Sécurité** | JWT RS256, rôles `ADMIN`, `MEDECIN`, `INFIRMIER`, `ACCUEIL`, `PATIENT`, accès du patient limité à son dossier (`patient_id`), erreurs `ProblemDetail` (RFC 9457), en-têtes CSP. Mode démo autonome ou Keycloak (OIDC + PKCE). |
+| **Exploitation** | Actuator + Prometheus, tableau Grafana, journaux JSON pour ELK, manifestes Kubernetes (Kustomize) et Argo CD, pipelines GitHub Actions, Jenkins et Azure DevOps, test de charge JMeter. |
+
+<p align="center">
+  <img src="docs/screenshot-app.png" alt="Console du personnel" width="440">
+  <img src="docs/screenshot-portail.png" alt="Portail patient" width="440">
+</p>
+
+### Architecture
 
 ```mermaid
 flowchart LR
-    A[Console Angular<br/>personnel] -->|JWT| API
-    P[Portail React<br/>patients] -->|JWT| API
-    K[Keycloak<br/>OIDC] -.jetons.-> A
-    K -.jetons.-> P
-    API[API Spring Boot<br/>Java 21] --> DB[(PostgreSQL<br/>Flyway)]
-    API --> R[(Redis<br/>cache)]
-    API -->|rendezvous.confirmes| KF[[Kafka]]
-    KF --> N[Notifications<br/>Node.js]
-    S3[(S3 exports)] --> SF{{Step Functions}}
-    SF --> L1[Lambda<br/>validation]
-    SF --> L2[Lambda<br/>rapport]
-    API -. métriques .-> PR[Prometheus] --> G[Grafana]
-    API -. journaux JSON .-> F[Filebeat] --> E[Elasticsearch] --> KB[Kibana]
+  navigateur["Navigateur<br/>Angular 19"] -->|":4303"| nginx["nginx<br/>SPA + relais"]
+  nginx -->|"/api, /fhir, /swagger-ui"| api["API Spring Boot 3.4<br/>Java 21"]
+  nginx -. "/realms (option)" .-> keycloak["Keycloak 26"]
+  api --> postgres[("PostgreSQL 17<br/>Flyway")]
+  api --> redis[("Redis<br/>cache")]
+  api -->|"rendezvous.confirmes"| kafka{{"Kafka 4 (KRaft)"}}
+  kafka --> notif["Service de notifications<br/>Spring Boot"]
+  notif -->|"notifications.envoyees"| kafka
+  notif -. "invalides" .-> dlq["rendezvous.confirmes.dlq"]
+  kafka -->|"comptes rendus"| api
+  api -. "export du jour" .-> s3[("S3")]
+  s3 --> sfn["Step Functions"]
+  sfn --> l1["λ ValiderExport"] --> l2["λ GenererRapport"]
+  api -. "/actuator/prometheus" .-> prom["Prometheus → Grafana"]
 ```
 
-| Dossier | Contenu | Technologies |
-|---|---|---|
-| `backend` | API REST, règles métier, sécurité | Java 21, Spring Boot 3, JPA, Flyway, Kafka, Redis, OpenAPI |
-| `frontend-admin` | Console du personnel | Angular 17, signaux, RxJS, formulaires réactifs |
-| `portail-patient` | Portail patient bilingue | React 18, TypeScript 5, Tailwind CSS |
-| `notification-service` | Avis par courriel et SMS | Node.js, TypeScript, kafkajs, Prometheus |
-| `lambda-rapports` | Rapport quotidien | Python, AWS Lambda, Step Functions, S3, SAM |
-| `infra` | Keycloak, Prometheus, Grafana, ELK | Docker Compose |
-| `k8s` | Déploiement | Kubernetes, Kustomize, Argo CD |
-| `perf` | Test de charge | JMeter |
-| `docs` | Contrat d'API, ADR, guide de revue | Markdown |
+Patrons utilisés : **Stratégie** (triage adulte / pédiatrique), **Chaîne de responsabilité** (validation des rendez-vous),
+**Observateur** (événements de domaine publiés après validation), **Adaptateur** (FHIR R4, stockage S3 / mémoire,
+avis Kafka / local), **Fabrique** (canaux de notification). Décisions consignées dans [`docs/adr/`](docs/adr).
 
-## Démarrer
+### Pile technique
 
-```bash
-docker compose up -d --build
-# Métriques : docker compose --profile observabilite up -d   puis http://localhost:3000
-# Journaux  : docker compose --profile elk up -d             puis http://localhost:5601
-```
-
-| Service | Adresse |
+| Domaine | Technologies |
 |---|---|
-| Console d'administration | http://localhost:4200 |
-| Portail patient | http://localhost:5173 |
-| Documentation de l'API (Swagger) | http://localhost:8080/swagger-ui.html |
-| Keycloak | http://localhost:8180 (admin / admin) |
+| API | Java 21, Spring Boot 3.4, Spring Data JPA, Spring Security (resource server), Bean Validation, springdoc-openapi |
+| Données | PostgreSQL 17, Flyway, Redis (cache) |
+| Messagerie | Apache Kafka 4 (KRaft), Spring Kafka, contrats partagés (`cliniflow-contrats`) |
+| Authentification | Jetons de démonstration RS256 ou Keycloak 26 (OIDC, PKCE) |
+| Interface | Angular 19 (composants autonomes, signaux, routes paresseuses), keycloak-js, nginx |
+| Serverless | AWS Lambda (Java 21, SnapStart), Step Functions, S3, AWS SAM |
+| Déploiement | Docker, Docker Compose, Kubernetes (Kustomize), Argo CD |
+| Observabilité | Micrometer, Prometheus, Grafana, ELK (Elasticsearch, Kibana, Filebeat) |
+| Qualité | JUnit 5, Mockito, AssertJ, MockMvc, Cucumber, Testcontainers, Kafka embarqué, Jasmine/Karma, JaCoCo, JMeter |
+| CI/CD | GitHub Actions, Jenkins, Azure DevOps, SonarQube |
 
-Utilisateurs de démonstration, mot de passe `Demo123!` : `admin.demo`, `medecin.demo`, `infirmier.demo`,
-`accueil.demo`, `patient.demo`.
+### Structure du projet
 
-## Tests
-
-```bash
-cd backend && mvn verify                 # unitaires, Cucumber, Testcontainers, seuil JaCoCo
-cd frontend-admin && npm ci && npm run test:ci
-cd portail-patient && npm ci && npm test
-cd notification-service && npm ci && npm test
-cd lambda-rapports && pip install -r requirements-dev.txt && python -m pytest -q
-jmeter -n -t perf/jmeter/cliniflow-charge.jmx -Jutilisateurs=20 -Jduree=120 -l resultats.jtl -e -o rapport
+```
+cliniflow/
+├── pom.xml, mvnw                 # POM parent (réacteur Maven) et Maven Wrapper
+├── cliniflow-contrats/           # Messages Kafka partagés (records Java), composition FR/EN, masquage
+├── backend/                      # API Spring Boot : patient, rendezvous, triage, appel, avis, rapport, fhir, migration, auth
+│   └── src/main/resources/db/migration/   # Migrations Flyway V1 à V4
+├── notification-service/         # Consommateur Kafka : canaux courriel/SMS bac à sable, idempotence, DLQ
+├── lambda-rapports/              # Lambda Java + machine à états (statemachine/) + modèle SAM (template.yaml)
+├── frontend/                     # Angular 19 : accueil, connexion, console du personnel, portail patient ; nginx
+├── infra/                        # Keycloak (royaume), Prometheus, Grafana, Filebeat
+├── k8s/                          # Kustomize (base, overlays/dev) et application Argo CD
+├── perf/jmeter/                  # Test de charge
+├── donnees/migration/            # Exemple d'export Access (CSV fictif)
+├── docs/                         # Contrat d'API, ADR, guide de revue, logo, captures
+├── docker-compose.yml            # Pile complète ; docker-compose.keycloak.yml : surcharge Keycloak
+└── Jenkinsfile, azure-pipelines.yml, .github/workflows/ci.yml
 ```
 
-## Intégration continue
+### Prérequis
 
-Le même processus est décrit pour trois outils : `.github/workflows/ci.yml` (GitHub Actions),
-`azure-pipelines.yml` (Azure DevOps) et `Jenkinsfile` (Jenkins). Le déploiement suit le modèle GitOps :
-la chaîne met à jour `k8s/overlays/dev` et Argo CD synchronise le cluster.
+- **Docker** avec Compose v2 (pour la pile complète et les tests Testcontainers)
+- Pour le mode développement : **JDK 21** et **Node.js 22** (Maven n'est pas nécessaire : `./mvnw`)
+- Ports libres : **4303** (interface), **8103** (API en développement), **55103** (PostgreSQL)
 
-## Décisions d'architecture
+### Lancer en local
 
-Voir `docs/adr/`.
+**Option 1 : tout avec Docker Compose**
+
+```bash
+git clone https://github.com/sonnymba/cliniflow.git && cd cliniflow
+docker compose up --build
+```
+
+Ouvrez **http://localhost:4303**. Swagger UI : http://localhost:4303/swagger-ui.html.
+La première construction prend quelques minutes (dépendances Maven et npm, mises en cache ensuite).
+Arrêt et nettoyage : `docker compose down -v`.
+
+> Si votre version de Docker Compose plante pendant la construction (`panic: ... doBuildBake`), relancez avec
+> `COMPOSE_BAKE=false docker compose up --build`.
+
+Variantes :
+
+```bash
+# Authentification Keycloak (royaume importé, mêmes comptes) au lieu du jeton de démonstration
+docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up --build
+# Prometheus + Grafana (Grafana sous http://localhost:4303/grafana/, admin / admin)
+docker compose --profile observabilite up -d
+# Elasticsearch + Kibana + Filebeat (images lourdes, ~2 Go de RAM)
+docker compose --profile elk up -d
+```
+
+**Option 2 : mode développement (rechargement à chaud de l'interface)**
+
+```bash
+docker compose up -d postgres                    # PostgreSQL 17 sur localhost:55103
+./mvnw -pl backend -am spring-boot:run           # API sur http://localhost:8103 (Kafka désactivé : avis en bac à sable local)
+cd frontend && npm ci && npm start               # http://localhost:4303, relais /api vers 8103
+```
+
+Pour tester le vrai circuit Kafka en développement, lancez la pile Compose complète (option 1).
+
+**Comptes de démonstration** (mot de passe commun **`Demo123!`**) :
+
+| Utilisateur | Rôle | Accès |
+|---|---|---|
+| `infirmier.demo` | INFIRMIER | Ligne de consultation, triage, patients, rendez-vous |
+| `medecin.demo` | MEDECIN | Triage, rendez-vous, avis, rapports, FHIR |
+| `accueil.demo` | ACCUEIL | Patients, agenda, avis |
+| `admin.demo` | ADMIN | Tout, dont la migration Access et les rapports |
+| `patient.demo` | PATIENT | Portail patient de Julie Tremblay (dossier 1) |
+
+Au démarrage, l'API crée un jeu de données daté autour d'aujourd'hui (rendez-vous, appels, avis) : désactivez-le avec `DEMO_DATA=false`.
+
+### Tests
+
+```bash
+./mvnw verify                                    # Tous les tests Java (Docker requis pour Testcontainers)
+cd frontend && npm run test:ci                   # Tests Angular (Chrome headless ; CHROME_BIN si besoin)
+```
+
+| Module | Contenu |
+|---|---|
+| `cliniflow-contrats` | 11 tests : composition des messages FR/EN, masquage |
+| `lambda-rapports` | 16 tests : validation de l'export, calculs, CSV, gestionnaires Lambda, exécution de la machine à états |
+| `backend` | 38 tests unitaires (JUnit 5, Mockito, AssertJ) + 5 scénarios Cucumber + 20 tests d'intégration (MockMvc + PostgreSQL 17 Testcontainers, `@DataJpaTest`, jeu de démonstration) ; seuil JaCoCo 70 % |
+| `notification-service` | 10 tests, dont un test de bout en bout avec Kafka embarqué (KRaft) |
+| `frontend` | 21 tests Jasmine/Karma : JWT, intercepteurs, service d'authentification, i18n, page d'accueil, triage |
+
+Test de charge : `jmeter -n -t perf/jmeter/cliniflow-charge.jmx -Jport=8103 -Jutilisateurs=20 -Jduree=120 -l resultats.jtl`.
+
+### Variables d'environnement
+
+Les valeurs par défaut conviennent au développement local ; copiez `.env.example` en `.env` pour personnaliser Compose.
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `PORT` | `8103` | Port HTTP de l'API |
+| `DB_URL` | `jdbc:postgresql://localhost:55103/cliniflow` | Connexion JDBC |
+| `DB_USER` / `DB_PASSWORD` | `cliniflow` / `cliniflow` | Identifiants PostgreSQL (développement) |
+| `DB_PORT` | `55103` | Port PostgreSQL publié par Compose |
+| `FRONTEND_PORT` | `4303` | Port de l'interface publié par Compose |
+| `SECURITY_MODE` | `demo` | `demo` (jetons émis par l'API) ; le profil Spring `keycloak` passe en OIDC |
+| `DEMO_PASSWORD` | `Demo123!` | Mot de passe des comptes de démonstration |
+| `JWT_ISSUER` | `http://localhost:8103/cliniflow-demo` | Émetteur des jetons de démonstration |
+| `KEYCLOAK_ISSUER` / `KEYCLOAK_JWK_SET_URI` | voir `application-keycloak.yml` | Émetteur et clés publiques Keycloak |
+| `KAFKA_ENABLED` | `false` (`true` en Compose) | Active la publication Kafka ; sinon avis en bac à sable local |
+| `KAFKA_BROKERS` | `localhost:9092` | Adresse des courtiers Kafka |
+| `CACHE_TYPE` / `REDIS_HOST` | `simple` / `localhost` | `redis` en Compose |
+| `CORS_ORIGINS` | `http://localhost:4303` | Origines autorisées |
+| `DEMO_DATA` | `true` | Jeu de données relatif à aujourd'hui |
+| `AUTH_MODE` | `demo` | Mode d'authentification de l'interface (écrit dans `/config.json` au démarrage de nginx) |
+
+### API et documentation
+
+- Swagger UI : http://localhost:4303/swagger-ui.html (ou :8103 en développement) ; OpenAPI : `/v3/api-docs`
+- Obtenir un jeton : `curl -X POST localhost:8103/api/auth/jeton -H 'Content-Type: application/json' -d '{"nomUtilisateur":"medecin.demo","motDePasse":"Demo123!"}'`
+- Contrat d'API et événements Kafka : [`docs/contrat-api.md`](docs/contrat-api.md)
+- Décisions d'architecture : [`docs/adr/`](docs/adr) · Déploiement AWS des Lambda : `lambda-rapports/template.yaml` (`sam build && sam deploy --guided`)
+
+### Contribuer
+
+Branches courtes depuis `main`, Conventional Commits, demande de fusion avec CI verte ; voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Licence
+
+[MIT](LICENSE) © 2025 Sonny MBA
+
+---
+
+## EN
+
+### Features
+
+- **Phone consultation (8-1-1-style line)**: the nurse records reported vital signs; adult and paediatric triage strategies suggest a CTAS level (1 to 5), a disposition, a target delay and the reasons. Calls are logged and can lead to an appointment.
+- **Patients and appointments**: patient records (masked health card number), per-provider schedule, free 30-minute slots, validation chain (opening hours, business days, overlap → 422), planned → confirmed → completed / cancelled lifecycle, optimistic locking.
+- **Email/SMS notifications through Kafka**: each confirmation publishes `rendezvous.confirmes` after commit. A Spring Boot notification service writes the message in the patient's language, sends it through sandbox channels, retries, routes invalid messages to a DLQ and publishes a delivery report that the API stores idempotently.
+- **Bilingual patient portal and staff console**: one Angular 19 app with a FR/EN landing page, a role-filtered staff console and a FR/EN patient portal (my appointments, booking, cancellation).
+- **Serverless daily report**: Step Functions orchestrates two Java 21 Lambdas (`ValiderExport`, `GenererRapport`) over the daily S3 export, producing JSON and CSV. Locally, the API runs the same handler code following the state machine, and the console shows each state.
+- **Legacy Access migration**: CSV import with normalisation, the same validation rules as the API and a per-line report.
+- **Security and operations**: RS256 JWT, five roles, patient-scoped access, RFC 9457 errors; standalone demo mode or Keycloak (OIDC + PKCE). Prometheus/Grafana, JSON logs for ELK, Kubernetes + Argo CD, GitHub Actions / Jenkins / Azure DevOps pipelines, JMeter.
+
+### Architecture
+
+See the diagram in the French section above. The browser only talks to nginx on port 4303. nginx serves the SPA and proxies `/api`, `/fhir` and Swagger to the API, plus Keycloak and Grafana when those are enabled. The API owns PostgreSQL (Flyway) and Redis. It publishes appointment events to Kafka and consumes delivery reports from the notification service. The daily report runs on Step Functions + Lambda on AWS, or in-process locally.
+
+### Tech stack
+
+Java 21 · Spring Boot 3.4 · Spring Data JPA · Flyway · PostgreSQL 17 · Redis · Kafka 4 (KRaft) · Keycloak 26 · Angular 19 · AWS Lambda (Java) · Step Functions · AWS SAM · Docker · Kubernetes · Argo CD · Prometheus · Grafana · ELK · JUnit 5 · Mockito · AssertJ · Cucumber · Testcontainers · Jasmine/Karma · JMeter.
+
+### Project structure
+
+The layout is the same as in the French section: `cliniflow-contrats`, `backend`, `notification-service`, `lambda-rapports`, `frontend`, `infra`, `k8s`, `perf`, `docs`.
+
+### Prerequisites
+
+Docker with Compose v2. For dev mode, add JDK 21 and Node.js 22. Ports 4303, 8103 and 55103 must be free.
+
+### Run locally
+
+```bash
+git clone https://github.com/sonnymba/cliniflow.git && cd cliniflow
+docker compose up --build            # then open http://localhost:4303
+docker compose down -v               # stop and clean up
+```
+
+- **If Compose crashes during the build** (`panic: ... doBuildBake`), rerun with `COMPOSE_BAKE=false docker compose up --build`.
+- **Keycloak instead of demo tokens:**
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up --build
+  ```
+
+- **Monitoring:** add `--profile observabilite` for Prometheus and Grafana, or `--profile elk` for the ELK stack.
+
+**Dev mode:**
+
+```bash
+docker compose up -d postgres
+./mvnw -pl backend -am spring-boot:run       # API on :8103, Kafka off (local sandbox notifications)
+cd frontend && npm ci && npm start           # UI on :4303, proxies /api to :8103
+```
+
+**Demo accounts** (password **`Demo123!`**):
+
+| Account | Role |
+|---|---|
+| `infirmier.demo` | nurse |
+| `medecin.demo` | physician |
+| `accueil.demo` | front desk |
+| `admin.demo` | administrator |
+| `patient.demo` | patient portal, Julie Tremblay |
+
+### Tests
+
+- **Java:** `./mvnw verify` (Docker required). It runs:
+  - unit tests
+  - Cucumber
+  - embedded Kafka
+  - Testcontainers PostgreSQL 17
+  - the JaCoCo gate
+- **Angular:** `cd frontend && npm run test:ci`.
+
+The per-module counts are in the French section.
+
+### Environment variables
+
+See the table in the French section and `.env.example`. Every default is a harmless development value, and the repository contains no secrets.
+
+### API / Swagger
+
+- **Swagger UI:** http://localhost:4303/swagger-ui.html
+- **OpenAPI:** `/v3/api-docs`
+- **Get a demo token:** `POST /api/auth/jeton` with `{"nomUtilisateur":"medecin.demo","motDePasse":"Demo123!"}`
+- **Full contract and Kafka events:** [`docs/contrat-api.md`](docs/contrat-api.md)
+
+### Contributing
+
+Fork, branch from `main`, use Conventional Commits and open a PR with green CI. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### License
+
+[MIT](LICENSE) © 2025 Sonny MBA

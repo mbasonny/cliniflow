@@ -10,6 +10,10 @@
 - L'API est un serveur de ressources OAuth2 : elle vérifie la signature du JWT avec les clés publiques
   de Keycloak et lit les rôles dans `realm_access.roles`.
 - Les règles d'accès par rôle sont centralisées dans `SecuriteConfig`.
+- Mode démonstration (par défaut en local) : l'API émet elle-même des JWT RS256 de même forme que Keycloak
+  (`preferred_username`, `realm_access.roles`, `patient_id`) pour les cinq comptes de démonstration,
+  avec une paire de clés générée au démarrage. Le reste du code (règles d'accès, client Angular) est identique
+  dans les deux modes. Le profil Spring `keycloak` désactive ce mode ; il ne doit jamais servir en production.
 - Les accès d'un patient sont restreints à son propre dossier grâce à la revendication `patient_id`
   (protection contre l'accès direct à la ressource d'autrui, OWASP API1).
 

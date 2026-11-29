@@ -28,13 +28,13 @@ stages:
   - stage: Construction
     displayName: Compilation et tests
     jobs:
-      - job: Backend
-        displayName: API Java
+      - job: Java
+        displayName: Java (contrats, Lambda, API, notifications)
         steps:
           - task: Cache@2
             displayName: Cache Maven
             inputs:
-              key: 'maven | "$(Agent.OS)" | backend/pom.xml'
+              key: 'maven | "$(Agent.OS)" | **/pom.xml'
               path: $(MAVEN_CACHE_FOLDER)
 
           - task: SonarQubePrepare@6
@@ -43,12 +43,12 @@ stages:
               SonarQube: sonarqube-cliniflow     # connexion de service
               scannerMode: Other
               extraProperties: |
-                sonar.projectKey=cliniflow-api
+                sonar.projectKey=cliniflow
 
           - task: Maven@4
-            displayName: mvn verify
+            displayName: mvn verify (réacteur complet)
             inputs:
-              mavenPomFile: backend/pom.xml
+              mavenPomFile: pom.xml
               goals: verify
               options: -B -Dmaven.repo.local=$(MAVEN_CACHE_FOLDER)
               javaHomeOption: JDKVersion
@@ -67,34 +67,19 @@ stages:
             inputs:
               summaryFileLocation: backend/target/site/jacoco/jacoco.xml
 
-      - job: Frontends
-        displayName: Angular, React et Node.js
+      - job: Angular
+        displayName: Interface Angular
         steps:
           - task: NodeTool@0
             inputs:
               versionSpec: "22.x"
           - script: |
               set -e
-              cd frontend-admin && npm ci && npm run test:ci && npm run build && cd ..
-              cd portail-patient && npm ci && npm test && npm run build && cd ..
-              cd notification-service && npm ci && npm test && npm run build
-            displayName: Tests et builds JavaScript
-
-      - job: Lambda
-        displayName: Lambda Python
-        steps:
-          - task: UsePythonVersion@0
-            inputs:
-              versionSpec: "3.12"
-          - script: |
-              cd lambda-rapports
-              pip install -r requirements-dev.txt
-              python -m pytest -q --junitxml=resultats-pytest.xml
-            displayName: pytest
-          - task: PublishTestResults@2
-            condition: always()
-            inputs:
-              testResultsFiles: lambda-rapports/resultats-pytest.xml
+              cd frontend
+              npm ci
+              npm run test:ci
+              npx ng build
+            displayName: Tests Karma et build de production
 
   - stage: Images
     displayName: Images Docker
@@ -110,7 +95,7 @@ stages:
               repository: cliniflow-api
               command: buildAndPush
               Dockerfile: backend/Dockerfile
-              buildContext: backend
+              buildContext: .
               tags: $(etiquetteImage)
 
   - stage: Performance
@@ -123,7 +108,7 @@ stages:
               wget -q https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz
               tar -xzf apache-jmeter-5.6.3.tgz
               ./apache-jmeter-5.6.3/bin/jmeter -n -t perf/jmeter/cliniflow-charge.jmx \
-                -Jhote=$(hoteRecette) -Jutilisateurs=20 -Jduree=120 \
+                -Jhote=$(hoteRecette) -Jport=80 -Jutilisateurs=20 -Jduree=120 \
                 -l resultats.jtl -e -o rapport-jmeter
             displayName: Lancer JMeter en mode non graphique
           - publish: rapport-jmeter

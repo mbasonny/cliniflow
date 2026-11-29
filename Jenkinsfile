@@ -1,13 +1,13 @@
 // Pipeline Jenkins déclaratif. Même logique que GitHub Actions et Azure DevOps :
 // compiler, tester, analyser, construire l'image, puis déployer après approbation.
-// Prérequis côté Jenkins : outils « maven-3.9 » et « jdk-21 » déclarés dans la configuration globale,
+// Prérequis côté Jenkins : outils « jdk-21 » et « node-22 » (Maven passe par ./mvnw) déclarés dans la configuration globale,
 // serveur SonarQube « sonarqube » configuré, identifiants « registre-docker » et « github-cliniflow ».
 pipeline {
     agent any
 
     tools {
-        maven 'maven-3.9'
         jdk 'jdk-21'
+        nodejs 'node-22'
     }
 
     options {
@@ -23,30 +23,22 @@ pipeline {
     stages {
         stage('Tests') {
             parallel {
-                stage('API Java') {
+                // Un seul réacteur Maven : contrats, Lambda Java, API (Testcontainers) et service de notifications.
+                stage('Java (Maven)') {
                     steps {
-                        dir('backend') {
-                            sh 'mvn -B verify'
-                        }
+                        sh './mvnw -B verify'
                     }
                     post {
                         always {
-                            junit 'backend/target/surefire-reports/*.xml, backend/target/failsafe-reports/*.xml'
+                            junit '**/target/surefire-reports/*.xml, **/target/failsafe-reports/*.xml'
                             recordCoverage(tools: [[parser: 'JACOCO', pattern: 'backend/target/site/jacoco/jacoco.xml']])
                         }
                     }
                 }
-                stage('Service de notifications') {
+                stage('Angular') {
                     steps {
-                        dir('notification-service') {
-                            sh 'npm ci && npm test && npm run build'
-                        }
-                    }
-                }
-                stage('Lambda Python') {
-                    steps {
-                        dir('lambda-rapports') {
-                            sh 'python3 -m pip install -r requirements-dev.txt && python3 -m pytest -q'
+                        dir('frontend') {
+                            sh 'npm ci && npm run test:ci && npx ng build'
                         }
                     }
                 }
@@ -55,10 +47,8 @@ pipeline {
 
         stage('Analyse SonarQube') {
             steps {
-                dir('backend') {
-                    withSonarQubeEnv('sonarqube') {
-                        sh 'mvn -B sonar:sonar'
-                    }
+                withSonarQubeEnv('sonarqube') {
+                    sh './mvnw -B -DskipTests sonar:sonar'
                 }
             }
         }
@@ -79,7 +69,7 @@ pipeline {
                         usernameVariable: 'UTILISATEUR', passwordVariable: 'JETON')]) {
                     sh '''
                         echo "$JETON" | docker login ghcr.io -u "$UTILISATEUR" --password-stdin
-                        docker build -t "$IMAGE" backend
+                        docker build -f backend/Dockerfile -t "$IMAGE" .
                         docker push "$IMAGE"
                     '''
                 }

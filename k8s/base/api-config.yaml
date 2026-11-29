@@ -3,12 +3,15 @@ kind: ConfigMap
 metadata:
   name: cliniflow-api-config
 data:
-  SPRING_PROFILES_ACTIVE: json
+  # docker : cache Redis + Kafka ; keycloak : jetons OIDC (le mode démo n'est pas utilisé en cluster).
+  SPRING_PROFILES_ACTIVE: docker,json,keycloak
+  DEMO_DATA: "false"
   DB_URL: jdbc:postgresql://postgres:5432/cliniflow
   REDIS_HOST: redis
   KAFKA_BROKERS: kafka:9092
-  KEYCLOAK_ISSUER: https://auth.cliniflow.dev/realms/cliniflow
-  CORS_ORIGINS: https://admin.cliniflow.dev,https://portail.cliniflow.dev
+  KEYCLOAK_ISSUER: https://auth.cliniflow.example/realms/cliniflow
+  KEYCLOAK_JWK_SET_URI: https://auth.cliniflow.example/realms/cliniflow/protocol/openid-connect/certs
+  CORS_ORIGINS: https://cliniflow.example
 ---
 # Exemple seulement. En vrai, le secret vient d'un coffre (Azure Key Vault, AWS Secrets Manager,
 # Sealed Secrets ou External Secrets Operator) et n'est jamais versionné dans Git.
