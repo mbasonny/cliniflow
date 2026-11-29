@@ -1,11 +1,13 @@
 # CliniFlow : pile complète en local.
-#   docker compose up --build                          → PostgreSQL, Redis, Kafka, API, service de notifications, interface web
+#   docker compose up --build                          → PostgreSQL, Redis, Kafka, API, service de notifications,
+#                                                        console du personnel (:4303) et portail patient React (:4313)
 #   docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up --build  → authentification par Keycloak
 #   docker compose --profile observabilite up -d       → ajoute Prometheus et Grafana (Grafana sous http://localhost:4303/grafana/)
 #   docker compose --profile elk up -d                 → ajoute Elasticsearch, Kibana et Filebeat (images lourdes)
 #
-# Un seul port est publié pour l'application (FRONTEND_PORT, 4303 par défaut) : nginx relaie l'API, Swagger,
-# Keycloak et Grafana sous la même origine. PostgreSQL est publié sur DB_PORT (55103) pour les outils locaux.
+# Deux ports sont publiés pour l'application : FRONTEND_PORT (4303, console Angular ; son nginx relaie l'API, Swagger,
+# Keycloak et Grafana sous la même origine) et PORTAIL_PORT (4313, portail patient React ; son nginx relaie /api).
+# PostgreSQL est publié sur DB_PORT (55103) pour les outils locaux.
 # Les mots de passe ci-dessous sont des valeurs de développement, jamais de production.
 
 name: cliniflow
@@ -78,7 +80,7 @@ services:
       REDIS_HOST: redis
       KAFKA_BROKERS: kafka:29092
       JWT_ISSUER: http://localhost:${FRONTEND_PORT:-4303}/cliniflow-demo
-      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-4303}
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-4303},http://localhost:${PORTAIL_PORT:-4313}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo123!}
       JAVA_TOOL_OPTIONS: -Xmx512m
 
@@ -101,6 +103,15 @@ services:
     environment:
       AUTH_MODE: ${AUTH_MODE:-demo}
     ports: ["${FRONTEND_PORT:-4303}:80"]
+
+  # Portail patient React 18 : son propre nginx sert le build Vite et relaie /api vers l'API.
+  portail:
+    build: ./portail-patient
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      AUTH_MODE: ${AUTH_MODE:-demo}
+    ports: ["${PORTAIL_PORT:-4313}:80"]
 
   # ---------- Observabilité : métriques (profil observabilite) ----------
   prometheus:

@@ -29,3 +29,9 @@ services:
   web:
     environment:
       AUTH_MODE: keycloak
+
+  # Le portail patient redirige vers Keycloak, publié par le nginx de la console (même émetteur que l'API).
+  portail:
+    environment:
+      AUTH_MODE: keycloak
+      KEYCLOAK_URL: http://localhost:${FRONTEND_PORT:-4303}

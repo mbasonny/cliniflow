@@ -55,7 +55,8 @@ cliniflow:
     # false : les avis sont « envoyés » par l'adaptateur bac à sable local, sans courtier.
     enabled: ${KAFKA_ENABLED:false}
   cors:
-    origines-autorisees: ${CORS_ORIGINS:http://localhost:4303}
+    # Console Angular (4303) et portail patient React (4313) : leurs relais transmettent l'en-tête Origin du navigateur.
+    origines-autorisees: ${CORS_ORIGINS:http://localhost:4303,http://localhost:4313}
   clinique:
     nom: Clinique de démonstration CliniFlow
     heure-ouverture: "08:00"

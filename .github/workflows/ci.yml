@@ -1,5 +1,6 @@
 # Intégration et déploiement continus avec GitHub Actions.
-# Sur chaque demande de fusion : tests Java (réacteur Maven complet) et Angular, validation de l'infrastructure.
+# Sur chaque demande de fusion : tests Java (réacteur Maven complet), Angular et React (portail patient),
+# validation de l'infrastructure.
 # Sur main seulement : images Docker publiées sur GHCR, puis mise à jour du manifeste suivi par Argo CD.
 name: CI
 
@@ -65,6 +66,24 @@ jobs:
       - run: npm run test:ci
       - run: npx ng build
 
+  portail:
+    name: Portail patient React 18 (Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: portail-patient
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: portail-patient/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # tsc -b (vérification des types, tests compris) puis build Vite.
+      - run: npm run build
+
   infrastructure:
     name: Infrastructure (Compose, Kubernetes, SAM)
     runs-on: ubuntu-latest
@@ -87,7 +106,7 @@ jobs:
   images:
     name: Images Docker
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [java, frontend, infrastructure]
+    needs: [java, frontend, portail, infrastructure]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -98,6 +117,7 @@ jobs:
           - { nom: cliniflow-api, dockerfile: backend/Dockerfile, contexte: . }
           - { nom: cliniflow-notification, dockerfile: notification-service/Dockerfile, contexte: . }
           - { nom: cliniflow-web, dockerfile: frontend/Dockerfile, contexte: frontend }
+          - { nom: cliniflow-portail, dockerfile: portail-patient/Dockerfile, contexte: portail-patient }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
