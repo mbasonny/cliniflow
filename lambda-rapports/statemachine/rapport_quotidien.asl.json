@@ -8,8 +8,14 @@
       "Choices": [
         {
           "And": [
-            { "Variable": "$.cle", "IsPresent": true },
-            { "Variable": "$.bucket", "IsPresent": true }
+            {
+              "Variable": "$.cle",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.bucket",
+              "IsPresent": true
+            }
           ],
           "Next": "ValiderExport"
         }
@@ -49,7 +55,10 @@
       ],
       "Catch": [
         {
-          "ErrorEquals": ["ExportInvalideError"],
+          "ErrorEquals": [
+            "ExportInvalideException",
+            "com.cliniflow.rapports.ExportInvalideException"
+          ],
           "ResultPath": "$.erreur",
           "Next": "EchecValidation"
         }

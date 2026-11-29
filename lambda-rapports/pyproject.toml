@@ -1,4 +1,0 @@
-[tool.pytest.ini_options]
-# Le code des fonctions vit dans src/, comme le CodeUri du gabarit SAM.
-pythonpath = ["src"]
-testpaths = ["tests"]

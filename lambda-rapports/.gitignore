@@ -1,5 +1,0 @@
-.venv/
-.aws-sam/
-__pycache__/
-.pytest_cache/
-samconfig.toml

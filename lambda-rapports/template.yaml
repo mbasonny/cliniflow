@@ -16,18 +16,21 @@ Conditions:
 # Les valeurs de Globals s'appliquent à toutes les fonctions du gabarit.
 Globals:
   Function:
-    Runtime: python3.12
+    Runtime: java21
     Architectures:
       - arm64
     Timeout: 30
-    MemorySize: 256
-    CodeUri: src/
+    MemorySize: 512
+    # Jar « aws » produit par maven-shade-plugin : ./mvnw -pl lambda-rapports -am package
+    CodeUri: target/lambda-rapports-1.0.0-aws.jar
+    # SnapStart réduit le démarrage à froid des fonctions Java (instantané de l'environnement initialisé).
+    SnapStart:
+      ApplyOn: PublishedVersions
+    AutoPublishAlias: live
     Environment:
       Variables:
         BUCKET_NAME: !Ref BucketRapports
-        POWERTOOLS_SERVICE_NAME: cliniflow-rapports
-        POWERTOOLS_METRICS_NAMESPACE: CliniFlow
-        POWERTOOLS_LOG_LEVEL: INFO
+        JAVA_TOOL_OPTIONS: -XX:+TieredCompilation -XX:TieredStopAtLevel=1
 
 Resources:
   BucketRapports:
@@ -50,7 +53,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Description: Vérifie l'existence et le format de l'export quotidien des rendez-vous.
-      Handler: valider_export.app.handler
+      Handler: com.cliniflow.rapports.ValiderExportHandler::handleRequest
       Policies:
         - S3ReadPolicy:
             BucketName: !Ref BucketRapports
@@ -59,8 +62,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Description: Calcule les statistiques du jour et écrit les rapports JSON et CSV.
-      Handler: generer_rapport.app.handler
-      MemorySize: 512
+      Handler: com.cliniflow.rapports.GenererRapportHandler::handleRequest
+      MemorySize: 1024
       Policies:
         - S3CrudPolicy:
             BucketName: !Ref BucketRapports
@@ -85,8 +88,8 @@ Resources:
       Type: STANDARD
       DefinitionUri: statemachine/rapport_quotidien.asl.json
       DefinitionSubstitutions:
-        ValiderExportArn: !GetAtt ValiderExportFunction.Arn
-        GenererRapportArn: !GetAtt GenererRapportFunction.Arn
+        ValiderExportArn: !Ref ValiderExportFunction.Alias
+        GenererRapportArn: !Ref GenererRapportFunction.Alias
         BucketName: !Ref BucketRapports
       Policies:
         - LambdaInvokePolicy:

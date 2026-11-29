@@ -1,7 +1,0 @@
-# Dépendances de développement et de test (poste local seulement).
--r src/requirements.txt
-boto3==1.43.120
-moto[s3]==5.2.5
-pytest==9.2.0
-PyYAML==6.0.3
-cfn-lint==1.58.0

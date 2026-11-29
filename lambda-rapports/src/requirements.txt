@@ -1,4 +1,0 @@
-# Dépendances d'exécution des fonctions Lambda.
-# boto3 est déjà fourni par l'environnement d'exécution python3.12 de Lambda;
-# il n'est donc pas empaqueté ici afin de garder l'archive légère.
-aws-lambda-powertools==3.37.0
