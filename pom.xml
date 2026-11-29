@@ -31,7 +31,7 @@
         <module>cliniflow-contrats</module>
         <module>lambda-rapports</module>
         <module>backend</module>
-        <!--n-->
+        <module>notification-service</module>
     </modules>
 
     <properties>

@@ -1,0 +1,49 @@
+# Service de notifications : consommateur Kafka sans base de données.
+server:
+  # 0 = port aléatoire en développement (seuls les points de supervision sont exposés) ; 8080 dans le conteneur.
+  port: ${PORT:0}
+  shutdown: graceful
+
+spring:
+  application:
+    name: notification-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.value.default.type: com.cliniflow.contrats.RendezVousConfirme
+        spring.json.use.type.headers: false
+        spring.json.trusted.packages: com.cliniflow.contrats
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+
+cliniflow:
+  notifications:
+    # Nombre de nouvelles tentatives avant l'envoi vers rendezvous.confirmes.dlq.
+    tentatives: 2
+    delai-tentative: 1s
+    # Taille maximale du registre d'idempotence en mémoire.
+    taille-registre: 10000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
