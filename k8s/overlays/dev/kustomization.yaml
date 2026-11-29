@@ -4,15 +4,22 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: cliniflow-dev
 resources:
-  - ../../base
+- ../../base
 images:
-  - name: ghcr.io/mbasonny/cliniflow-api
-    newTag: latest
+- name: ghcr.io/mbasonny/cliniflow-api
+  newName: ghcr.io/mbasonny/cliniflow-api
+  newTag: 399c864a5f2359b08ac8e89ce29326ec6439943b
+- name: ghcr.io/mbasonny/cliniflow-notification
+  newName: ghcr.io/mbasonny/cliniflow-notification
+  newTag: 399c864a5f2359b08ac8e89ce29326ec6439943b
+- name: ghcr.io/mbasonny/cliniflow-web
+  newName: ghcr.io/mbasonny/cliniflow-web
+  newTag: 399c864a5f2359b08ac8e89ce29326ec6439943b
 patches:
-  - target:
-      kind: HorizontalPodAutoscaler
-      name: cliniflow-api
-    patch: |-
-      - op: replace
-        path: /spec/minReplicas
-        value: 1
+- patch: |-
+    - op: replace
+      path: /spec/minReplicas
+      value: 1
+  target:
+    kind: HorizontalPodAutoscaler
+    name: cliniflow-api
