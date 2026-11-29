@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/sonnymba/cliniflow-web:latest
+          image: ghcr.io/mbasonny/cliniflow-web:latest
           ports:
             - containerPort: 80
           env:

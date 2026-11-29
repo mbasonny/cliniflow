@@ -9,7 +9,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/sonnymba/cliniflow.git
+    repoURL: https://github.com/mbasonny/cliniflow.git
     targetRevision: main
     path: k8s/overlays/dev
   destination:

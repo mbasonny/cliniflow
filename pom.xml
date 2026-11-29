@@ -18,7 +18,7 @@
     <packaging>pom</packaging>
     <name>CliniFlow</name>
     <description>Mini plateforme de santé : triage téléphonique, patients, rendez-vous, avis et rapports</description>
-    <url>https://github.com/sonnymba/cliniflow</url>
+    <url>https://github.com/mbasonny/cliniflow</url>
 
     <licenses>
         <license>

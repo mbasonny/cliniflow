@@ -23,7 +23,7 @@ spec:
         runAsNonRoot: true
       containers:
         - name: notification
-          image: ghcr.io/sonnymba/cliniflow-notification:latest
+          image: ghcr.io/mbasonny/cliniflow-notification:latest
           ports:
             - containerPort: 8080
           env:

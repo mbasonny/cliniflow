@@ -118,7 +118,7 @@ cliniflow/
 **Option 1 : tout avec Docker Compose**
 
 ```bash
-git clone https://github.com/sonnymba/cliniflow.git && cd cliniflow
+git clone https://github.com/mbasonny/cliniflow.git && cd cliniflow
 docker compose up --build
 ```
 
@@ -136,7 +136,7 @@ Variantes :
 docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up --build
 # Prometheus + Grafana (Grafana sous http://localhost:4303/grafana/, admin / admin)
 docker compose --profile observabilite up -d
-# Elasticsearch + Kibana + Filebeat (images lourdes, ~2 Go de RAM)
+# Elasticsearch + Kibana + Filebeat (Kibana sous http://localhost:4303/kibana/ ; images lourdes, ~2 Go de RAM)
 docker compose --profile elk up -d
 ```
 
@@ -249,7 +249,7 @@ Docker with Compose v2. For dev mode, add JDK 21 and Node.js 22. Ports 4303, 810
 ### Run locally
 
 ```bash
-git clone https://github.com/sonnymba/cliniflow.git && cd cliniflow
+git clone https://github.com/mbasonny/cliniflow.git && cd cliniflow
 docker compose up --build            # then open http://localhost:4303
 docker compose down -v               # stop and clean up
 ```
@@ -261,7 +261,7 @@ docker compose down -v               # stop and clean up
   docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up --build
   ```
 
-- **Monitoring:** add `--profile observabilite` for Prometheus and Grafana, or `--profile elk` for the ELK stack.
+- **Monitoring:** add `--profile observabilite` for Prometheus and Grafana, or `--profile elk` for the ELK stack (Grafana at http://localhost:4303/grafana/, Kibana at http://localhost:4303/kibana/).
 
 **Dev mode:**
 

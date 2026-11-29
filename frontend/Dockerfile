@@ -16,6 +16,7 @@ ENV NGINX_RESOLVER=127.0.0.11 \
     API_UPSTREAM=http://api:8103 \
     KEYCLOAK_UPSTREAM=http://keycloak:8080 \
     GRAFANA_UPSTREAM=http://grafana:3000 \
+    KIBANA_UPSTREAM=http://kibana:5601 \
     AUTH_MODE=demo
 COPY docker-entrypoint.d/40-config-execution.sh /docker-entrypoint.d/40-config-execution.sh
 RUN chmod +x /docker-entrypoint.d/40-config-execution.sh

@@ -127,7 +127,7 @@ jobs:
         working-directory: k8s/overlays/dev
         run: |
           for image in cliniflow-api cliniflow-notification cliniflow-web; do
-            kustomize edit set image "ghcr.io/sonnymba/${image}=ghcr.io/sonnymba/${image}:${GITHUB_SHA}"
+            kustomize edit set image "ghcr.io/mbasonny/${image}=ghcr.io/mbasonny/${image}:${GITHUB_SHA}"
           done
       - name: Commit pour Argo CD
         run: |

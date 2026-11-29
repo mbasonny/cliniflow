@@ -6,7 +6,7 @@ namespace: cliniflow-dev
 resources:
   - ../../base
 images:
-  - name: ghcr.io/sonnymba/cliniflow-api
+  - name: ghcr.io/mbasonny/cliniflow-api
     newTag: latest
 patches:
   - target:

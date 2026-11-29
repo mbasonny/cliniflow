@@ -1,9 +1,9 @@
 # Chaque demande de fusion qui touche ces chemins exige l'approbation de leur responsable.
-*                       @sonnymba
-/backend/               @sonnymba
-/notification-service/  @sonnymba
-/frontend/              @sonnymba
-/cliniflow-contrats/    @sonnymba
-/backend/src/main/resources/db/migration/  @sonnymba
-/k8s/                   @sonnymba
-/.github/workflows/     @sonnymba
+*                       @mbasonny
+/backend/               @mbasonny
+/notification-service/  @mbasonny
+/frontend/              @mbasonny
+/cliniflow-contrats/    @mbasonny
+/backend/src/main/resources/db/migration/  @mbasonny
+/k8s/                   @mbasonny
+/.github/workflows/     @mbasonny

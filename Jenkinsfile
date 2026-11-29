@@ -17,7 +17,7 @@ pipeline {
     }
 
     environment {
-        IMAGE = "ghcr.io/sonnymba/cliniflow-api:${env.GIT_COMMIT}"
+        IMAGE = "ghcr.io/mbasonny/cliniflow-api:${env.GIT_COMMIT}"
     }
 
     stages {
@@ -84,11 +84,11 @@ pipeline {
                         usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')]) {
                     sh '''
                         cd k8s/overlays/dev
-                        kustomize edit set image ghcr.io/sonnymba/cliniflow-api="$IMAGE"
+                        kustomize edit set image ghcr.io/mbasonny/cliniflow-api="$IMAGE"
                         git config user.name "jenkins"
                         git config user.email "jenkins@example.com"
                         git commit -am "deploiement(dev): $IMAGE"
-                        git push "https://$GIT_USER:$GIT_TOKEN@github.com/sonnymba/cliniflow.git" HEAD:main
+                        git push "https://$GIT_USER:$GIT_TOKEN@github.com/mbasonny/cliniflow.git" HEAD:main
                     '''
                 }
             }
