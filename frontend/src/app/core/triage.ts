@@ -74,7 +74,7 @@ export function creerFormulaireSignesVitaux(fb: NonNullableFormBuilder): Formula
     temperature: new FormControl<number | null>(null, [
       Validators.required,
       Validators.min(30),
-      Validators.max(45),
+      Validators.max(44),
     ]),
     douleur: new FormControl<number | null>(null, [Validators.required, Validators.min(0), Validators.max(10)]),
     etatConscience: fb.control<EtatConscience>('ALERTE', Validators.required),

@@ -9,7 +9,7 @@ import { NotificationService } from './notification.service';
  * Le format ProblemDetail (RFC 9457) est privilégié lorsque le serveur le fournit.
  */
 export function messageErreur(erreur: HttpErrorResponse): string {
-  if (erreur.status === 0) {
+  if (erreur.status === 0 || erreur.status === 502 || erreur.status === 504) {
     return "Impossible de joindre l'API. Vérifiez que le serveur est démarré.";
   }
   const corps = erreur.error as ProblemDetail | null;
@@ -33,7 +33,8 @@ export const erreurInterceptor: HttpInterceptorFn = (requete, suivant) => {
   const notifications = inject(NotificationService);
   return suivant(requete).pipe(
     catchError((erreur: unknown) => {
-      if (erreur instanceof HttpErrorResponse) {
+      // La page de connexion affiche elle-même l'échec d'authentification.
+      if (erreur instanceof HttpErrorResponse && !requete.url.includes('/api/auth/')) {
         notifications.erreur(messageErreur(erreur));
       }
       return throwError(() => erreur);

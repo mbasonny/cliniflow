@@ -3,17 +3,35 @@
   "enabled": true,
   "displayName": "CliniFlow",
   "internationalizationEnabled": true,
-  "supportedLocales": ["fr", "en"],
+  "supportedLocales": [
+    "fr",
+    "en"
+  ],
   "defaultLocale": "fr",
   "accessTokenLifespan": 300,
   "sslRequired": "external",
   "roles": {
     "realm": [
-      { "name": "ADMIN", "description": "Administration du système" },
-      { "name": "MEDECIN", "description": "Médecin" },
-      { "name": "INFIRMIER", "description": "Infirmière ou infirmier de la ligne de consultation" },
-      { "name": "ACCUEIL", "description": "Agent d'accueil et de prise de rendez-vous" },
-      { "name": "PATIENT", "description": "Patient connecté au portail" }
+      {
+        "name": "ADMIN",
+        "description": "Administration du système"
+      },
+      {
+        "name": "MEDECIN",
+        "description": "Médecin"
+      },
+      {
+        "name": "INFIRMIER",
+        "description": "Infirmière ou infirmier de la ligne de consultation"
+      },
+      {
+        "name": "ACCUEIL",
+        "description": "Agent d'accueil et de prise de rendez-vous"
+      },
+      {
+        "name": "PATIENT",
+        "description": "Patient connecté au portail"
+      }
     ]
   },
   "components": {
@@ -31,29 +49,20 @@
   },
   "clients": [
     {
-      "clientId": "cliniflow-admin",
-      "name": "Console d'administration",
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": true,
-      "redirectUris": ["http://localhost:4200/*"],
-      "webOrigins": ["http://localhost:4200"],
-      "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:4200/*"
-      }
-    },
-    {
-      "clientId": "cliniflow-portail",
-      "name": "Portail patient",
+      "clientId": "cliniflow-web",
+      "name": "CliniFlow (console du personnel et portail patient)",
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:5173/*"],
-      "webOrigins": ["http://localhost:5173"],
+      "redirectUris": [
+        "http://localhost:4303/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4303"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/*"
+        "post.logout.redirect.uris": "http://localhost:4303/*"
       },
       "protocolMappers": [
         {
@@ -80,8 +89,16 @@
       "emailVerified": true,
       "firstName": "Alex",
       "lastName": "Admin",
-      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
-      "realmRoles": ["ADMIN"]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
     },
     {
       "username": "medecin.demo",
@@ -90,8 +107,16 @@
       "emailVerified": true,
       "firstName": "Claire",
       "lastName": "Martin",
-      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
-      "realmRoles": ["MEDECIN"]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "MEDECIN"
+      ]
     },
     {
       "username": "infirmier.demo",
@@ -100,8 +125,16 @@
       "emailVerified": true,
       "firstName": "Louis",
       "lastName": "Bouchard",
-      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
-      "realmRoles": ["INFIRMIER"]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "INFIRMIER"
+      ]
     },
     {
       "username": "accueil.demo",
@@ -110,8 +143,16 @@
       "emailVerified": true,
       "firstName": "Nadia",
       "lastName": "Pelletier",
-      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
-      "realmRoles": ["ACCUEIL"]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ACCUEIL"
+      ]
     },
     {
       "username": "patient.demo",
@@ -120,9 +161,21 @@
       "emailVerified": true,
       "firstName": "Julie",
       "lastName": "Tremblay",
-      "attributes": { "patient_id": ["1"] },
-      "credentials": [{ "type": "password", "value": "Demo123!", "temporary": false }],
-      "realmRoles": ["PATIENT"]
+      "attributes": {
+        "patient_id": [
+          "1"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo123!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PATIENT"
+      ]
     }
   ]
 }

@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { RendezVous, RendezVousRequest } from './models';
+import { Disponibilite, RendezVous, RendezVousRequest } from './models';
 
 /** Accès à la ressource /api/rendez-vous. */
 @Injectable({ providedIn: 'root' })
@@ -32,5 +32,22 @@ export class RendezVousService {
 
   annuler(id: number): Observable<RendezVous> {
     return this.http.post<RendezVous>(`${this.url}/${id}/annulation`, null);
+  }
+
+  completer(id: number): Observable<RendezVous> {
+    return this.http.post<RendezVous>(`${this.url}/${id}/completion`, null);
+  }
+
+  /** Pour un patient connecté, l'API ignore le paramètre et renvoie toujours son propre dossier. */
+  mesRendezVous(): Observable<RendezVous[]> {
+    return this.http.get<RendezVous[]>(this.url);
+  }
+
+  disponibilites(date: string, professionnel?: string): Observable<Disponibilite[]> {
+    let params = new HttpParams().set('date', date);
+    if (professionnel) {
+      params = params.set('professionnel', professionnel);
+    }
+    return this.http.get<Disponibilite[]>(`${this.url}/disponibilites`, { params });
   }
 }

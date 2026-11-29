@@ -1,0 +1,91 @@
+<header class="entete-portail">
+  <div class="conteneur">
+    <a routerLink="/"><app-logo /></a>
+    <span class="titre">{{ i18n.t('portail.titre') }}</span>
+    <div class="droite">
+      <div class="langues" role="group" aria-label="Langue / Language">
+        <button type="button" [class.actif]="i18n.langue() === 'fr'" (click)="i18n.changer('fr')">FR</button>
+        <button type="button" [class.actif]="i18n.langue() === 'en'" (click)="i18n.changer('en')">EN</button>
+      </div>
+      <button type="button" class="secondaire" (click)="auth.deconnexion()">{{ i18n.t('portail.deconnexion') }}</button>
+    </div>
+  </div>
+</header>
+
+<main class="conteneur portail">
+  <section class="accueil">
+    <h1>{{ i18n.t('portail.bonjour') }}, {{ auth.utilisateur()?.nomComplet }}</h1>
+  </section>
+
+  <div class="colonnes">
+    <section class="carte">
+      <h2>{{ i18n.t('portail.mesrdv') }}</h2>
+      <h3 class="sous-titre">{{ i18n.t('portail.avenir') }}</h3>
+      <ul class="rdv">
+        @for (r of aVenir(); track r.id) {
+          <li>
+            <div class="jour">
+              <strong>{{ r.debut | date: 'd' }}</strong>
+              <small>{{ r.debut | date: 'MMM' : undefined : i18n.locale() }}</small>
+            </div>
+            <div class="infos">
+              <strong>{{ r.debut | date: 'EEEE HH:mm' : undefined : i18n.locale() }}</strong>
+              <span>{{ r.professionnel }} · {{ r.motif }}</span>
+              <span class="statut" [class]="'statut ' + r.statut">{{ statut(r) }}</span>
+            </div>
+            <button type="button" class="danger" (click)="annuler(r)">{{ i18n.t('portail.annuler') }}</button>
+          </li>
+        } @empty {
+          <li class="vide">{{ i18n.t('portail.aucun') }}</li>
+        }
+      </ul>
+      @if (historique().length > 0) {
+        <h3 class="sous-titre">{{ i18n.t('portail.passes') }}</h3>
+        <ul class="rdv passe">
+          @for (r of historique(); track r.id) {
+            <li>
+              <div class="infos">
+                <strong>{{ r.debut | date: 'longDate' : undefined : i18n.locale() }}</strong>
+                <span>{{ r.professionnel }} · {{ r.motif }}</span>
+              </div>
+              <span class="statut" [class]="'statut ' + r.statut">{{ statut(r) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="carte reservation">
+      <h2>{{ i18n.t('portail.reserver') }}</h2>
+      <div class="filtres">
+        <label>{{ i18n.t('portail.date') }}
+          <input type="date" [min]="minimum" [(ngModel)]="date" (ngModelChange)="chargerPlages()" />
+        </label>
+        <label>{{ i18n.t('portail.professionnel') }}
+          <select [(ngModel)]="professionnel" (ngModelChange)="chargerPlages()">
+            <option value="">{{ i18n.t('portail.tous') }}</option>
+            @for (p of professionnels(); track p) { <option [value]="p">{{ p }}</option> }
+          </select>
+        </label>
+      </div>
+
+      <h3 class="sous-titre">{{ i18n.t('portail.plages') }}</h3>
+      <div class="plages">
+        @for (p of plages(); track p.professionnel + p.debut) {
+          <button type="button" class="plage" [class.choisie]="plageChoisie() === p" (click)="plageChoisie.set(p)">
+            <strong>{{ p.debut | date: 'HH:mm' }}</strong><small>{{ p.professionnel }}</small>
+          </button>
+        } @empty {
+          <p class="discret">{{ chargementPlages() ? '…' : i18n.t('portail.aucuneplage') }}</p>
+        }
+      </div>
+
+      <label>{{ i18n.t('portail.motif') }}
+        <input [(ngModel)]="motif" maxlength="255" />
+      </label>
+      <button type="button" class="reserver" [disabled]="!plageChoisie() || reservation()" (click)="reserver()">
+        {{ plageChoisie() ? i18n.t('portail.confirmer') : i18n.t('portail.choisir') }}
+      </button>
+    </section>
+  </div>
+</main>

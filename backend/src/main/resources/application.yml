@@ -68,6 +68,8 @@ cliniflow:
   demo:
     # Crée des rendez-vous et des appels datés autour d'aujourd'hui pour que la démonstration paraisse vivante.
     donnees-relatives: ${DEMO_DATA:true}
+    # Mot de passe commun des comptes de démonstration (mode demo seulement).
+    mot-de-passe: ${DEMO_PASSWORD:Demo123!}
 
 management:
   endpoints:

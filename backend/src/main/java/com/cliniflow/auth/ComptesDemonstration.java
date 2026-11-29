@@ -21,10 +21,10 @@ import org.springframework.stereotype.Component;
 public class ComptesDemonstration {
 
     private static final List<CompteDemonstration> COMPTES = List.of(
-            new CompteDemonstration("admin.demo", "Alexandre Admin", List.of("ADMIN"), null),
-            new CompteDemonstration("medecin.demo", "Dre Claire Martin", List.of("MEDECIN"), null),
-            new CompteDemonstration("infirmier.demo", "Inf. Samuel Bouchard", List.of("INFIRMIER"), null),
-            new CompteDemonstration("accueil.demo", "Nadia Accueil", List.of("ACCUEIL"), null),
+            new CompteDemonstration("admin.demo", "Alex Admin", List.of("ADMIN"), null),
+            new CompteDemonstration("medecin.demo", "Claire Martin", List.of("MEDECIN"), null),
+            new CompteDemonstration("infirmier.demo", "Louis Bouchard", List.of("INFIRMIER"), null),
+            new CompteDemonstration("accueil.demo", "Nadia Pelletier", List.of("ACCUEIL"), null),
             new CompteDemonstration("patient.demo", "Julie Tremblay", List.of("PATIENT"), 1L));
 
     private final Map<String, CompteDemonstration> parNom =

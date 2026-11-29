@@ -1,0 +1,109 @@
+<section class="entete">
+  <h1>Rendez-vous</h1>
+  <label class="en-ligne">
+    Journée
+    <input type="date" [formControl]="date" />
+  </label>
+</section>
+
+<section class="carte tableau">
+  <p class="discret">
+    {{ rendezVous().length }} rendez-vous, dont {{ nombreConfirmes() }} confirmé(s)
+    @if (chargement()) { <span>(chargement...)</span> }
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Heure</th>
+        <th>Patient</th>
+        <th>Motif</th>
+        <th>Professionnel</th>
+        <th>Triage</th>
+        <th>Statut</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (rdv of rendezVous(); track rdv.id) {
+        <tr>
+          <td>{{ rdv.debut | date: 'HH:mm' }} à {{ rdv.fin | date: 'HH:mm' }}</td>
+          <td>{{ rdv.patientNomComplet }}</td>
+          <td>{{ rdv.motif }}</td>
+          <td>{{ rdv.professionnel }}</td>
+          <td>@if (rdv.niveauTriage) { <app-pastille-niveau [niveau]="rdv.niveauTriage" /> } @else { <span class="discret">-</span> }</td>
+          <td><span class="statut" [class]="'statut ' + rdv.statut">{{ libelleStatut(rdv.statut) }}</span></td>
+          <td class="actions-ligne">
+            @if (rdv.statut === 'PLANIFIE') {
+              <button type="button" [disabled]="actionEnCours() === rdv.id" (click)="confirmer(rdv)">Confirmer</button>
+            }
+            @if (rdv.statut === 'CONFIRME') {
+              <button type="button" class="secondaire" [disabled]="actionEnCours() === rdv.id" (click)="completer(rdv)">Compléter</button>
+            }
+            @if (rdv.statut === 'PLANIFIE' || rdv.statut === 'CONFIRME') {
+              <button type="button" class="danger" [disabled]="actionEnCours() === rdv.id" (click)="annuler(rdv)">Annuler</button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="7" class="vide">Aucun rendez-vous pour cette journée.</td></tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<form class="carte grille" [formGroup]="formulaire" (ngSubmit)="creer()" novalidate>
+  <h2 class="pleine">Planifier un rendez-vous</h2>
+  <label>
+    Patient
+    @if (patientChoisi(); as p) {
+      <span class="choisi">{{ p.prenom }} {{ p.nom }} (dossier {{ p.id }})
+        <button type="button" class="lien" (click)="retirerPatient()">Changer</button></span>
+    } @else {
+      <input type="search" [formControl]="recherchePatient" placeholder="Rechercher par nom" />
+      @if (suggestions().length > 0) {
+        <ul class="suggestions">
+          @for (s of suggestions(); track s.id) {
+            <li><button type="button" class="lien" (click)="choisirPatient(s)">{{ s.nom }}, {{ s.prenom }} ({{ s.dateNaissance }})</button></li>
+          }
+        </ul>
+      }
+    }
+    @if (formulaire.controls.patientId.invalid && formulaire.controls.patientId.touched) {
+      <small class="erreur">Choisissez un patient.</small>
+    }
+  </label>
+  <label>
+    Début
+    <input type="datetime-local" formControlName="debut" />
+    @if (formulaire.controls.debut.invalid && formulaire.controls.debut.touched) {
+      <small class="erreur">La date et l'heure sont requises.</small>
+    }
+  </label>
+  <label>
+    Durée (minutes)
+    <input type="number" formControlName="dureeMinutes" min="10" max="120" step="5" />
+    @if (formulaire.controls.dureeMinutes.invalid && formulaire.controls.dureeMinutes.touched) {
+      <small class="erreur">Entre 10 et 120 minutes.</small>
+    }
+  </label>
+  <label>
+    Professionnel
+    <select formControlName="professionnel">
+      <option value="" disabled>Choisir…</option>
+      @for (p of professionnels(); track p) { <option [value]="p">{{ p }}</option> }
+    </select>
+    @if (formulaire.controls.professionnel.invalid && formulaire.controls.professionnel.touched) {
+      <small class="erreur">Le professionnel est requis.</small>
+    }
+  </label>
+  <label class="pleine">
+    Motif
+    <input formControlName="motif" />
+    @if (formulaire.controls.motif.invalid && formulaire.controls.motif.touched) {
+      <small class="erreur">Le motif est requis.</small>
+    }
+  </label>
+  <div class="pleine actions">
+    <button type="submit">Planifier</button>
+  </div>
+</form>

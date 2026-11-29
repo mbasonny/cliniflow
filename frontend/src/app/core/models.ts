@@ -45,6 +45,8 @@ export interface RendezVousRequest {
   dureeMinutes: number;
   motif: string;
   professionnel: string;
+  /** Consultation téléphonique d'origine : son niveau de triage est repris. */
+  appelId?: number | null;
 }
 
 /** Rendez-vous tel que renvoyé par l'API. */
@@ -57,6 +59,80 @@ export interface RendezVous {
   motif: string;
   professionnel: string;
   statut: StatutRendezVous;
+  niveauTriage: NiveauTriage | null;
+}
+
+/** Plage libre de 30 minutes. */
+export interface Disponibilite {
+  professionnel: string;
+  debut: string;
+  fin: string;
+}
+
+/** Paramètres publics de la clinique. */
+export interface Clinique {
+  nom: string;
+  heureOuverture: string;
+  heureFermeture: string;
+  professionnels: string[];
+}
+
+export type Canal = 'COURRIEL' | 'SMS';
+
+/** Avis transmis à un patient (journal alimenté par le service de notifications). */
+export interface Avis {
+  id: number;
+  rendezVousId: number | null;
+  patientId: number | null;
+  canal: Canal;
+  destinataireMasque: string | null;
+  sujet: string;
+  corps: string;
+  statut: 'ENVOYE' | 'ECHEC';
+  fournisseur: string;
+  identifiantFournisseur: string | null;
+  erreur: string | null;
+  traiteLe: string;
+}
+
+/** Indicateurs du jour pour l'accueil de la console. */
+export interface TableauDeBord {
+  date: string;
+  patients: number;
+  rendezVousDuJour: number;
+  rendezVousConfirmes: number;
+  appelsDuJour: number;
+  appelsUrgents: number;
+  appelsParNiveau: Record<string, number>;
+  avisDernieres24h: number;
+  prochainsRendezVous: RendezVous[];
+  derniersAppels: Appel[];
+}
+
+/** Étape parcourue par la machine à états du rapport quotidien. */
+export interface EtapeExecution {
+  nom: string;
+  type: string;
+  detail: string;
+}
+
+export interface RapportQuotidien {
+  date: string;
+  genereLe: string;
+  nombreRendezVous: number;
+  parStatut: Record<string, number>;
+  parProfessionnel: Record<string, number>;
+  tauxAnnulation: number;
+  repartitionTriage: Record<string, number>;
+}
+
+export interface ResultatRapportQuotidien {
+  statut: 'SUCCES' | 'AUCUN_RENDEZ_VOUS' | 'ECHEC';
+  cleExport: string;
+  etapes: EtapeExecution[];
+  rapport: RapportQuotidien | null;
+  csv: string | null;
+  erreur: string | null;
 }
 
 /** États de conscience reconnus par le moteur de triage. */

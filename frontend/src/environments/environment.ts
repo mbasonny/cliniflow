@@ -1,13 +1,9 @@
 /**
- * Configuration de l'environnement de la console d'administration.
- * Les adresses correspondent au contrat d'API (docs/contrat-api.md).
+ * Configuration de compilation. L'API est servie à la même origine que l'application :
+ * proxy.conf.json en développement (ng serve), nginx dans le conteneur. Aucun CORS nécessaire.
+ * Le mode d'authentification (demo ou keycloak) est lu à l'exécution dans /config.json.
  */
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:8080',
-  keycloak: {
-    url: 'http://localhost:8180',
-    realm: 'cliniflow',
-    clientId: 'cliniflow-admin',
-  },
+  apiUrl: '',
 } as const;

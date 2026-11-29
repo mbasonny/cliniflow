@@ -1,0 +1,8 @@
+{
+  "authMode": "demo",
+  "keycloak": {
+    "url": "/",
+    "realm": "cliniflow",
+    "clientId": "cliniflow-web"
+  }
+}

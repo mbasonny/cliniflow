@@ -1,114 +1,127 @@
-# Environnement complet en local.
-#   docker compose up -d                     : infrastructure + API + notifications
-#   docker compose --profile observabilite up -d : ajoute Prometheus et Grafana
-#   docker compose --profile elk up -d       : ajoute Elasticsearch, Kibana et Filebeat
+# CliniFlow : pile complète en local.
+#   docker compose up --build                          → PostgreSQL, Redis, Kafka, API, service de notifications, interface web
+#   docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up --build  → authentification par Keycloak
+#   docker compose --profile observabilite up -d       → ajoute Prometheus et Grafana (Grafana sous http://localhost:4303/grafana/)
+#   docker compose --profile elk up -d                 → ajoute Elasticsearch, Kibana et Filebeat (images lourdes)
+#
+# Un seul port est publié pour l'application (FRONTEND_PORT, 4303 par défaut) : nginx relaie l'API, Swagger,
+# Keycloak et Grafana sous la même origine. PostgreSQL est publié sur DB_PORT (55103) pour les outils locaux.
 # Les mots de passe ci-dessous sont des valeurs de développement, jamais de production.
+
+name: cliniflow
+
+x-journaux: &journaux
+  labels:
+    # Filebeat (profil elk) ne collecte que les conteneurs qui portent ce label.
+    co.elastic.logs/enabled: "true"
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     environment:
       POSTGRES_DB: cliniflow
-      POSTGRES_USER: cliniflow
-      POSTGRES_PASSWORD: cliniflow
-    ports: ["5432:5432"]
+      POSTGRES_USER: ${DB_USER:-cliniflow}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cliniflow}
+    ports: ["${DB_PORT:-55103}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cliniflow"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-cliniflow} -d cliniflow"]
+      interval: 5s
+      retries: 12
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
-
   kafka:
-    # Kafka en mode KRaft : plus besoin de ZooKeeper.
-    image: apache/kafka:3.8.0
-    ports: ["9092:9092"]
+    # Kafka 4 en mode KRaft (sans ZooKeeper), accessible uniquement sur le réseau Docker.
+    image: apache/kafka:4.1.0
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: INTERNE://:29092,EXTERNE://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:29092,EXTERNE://localhost:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNE:PLAINTEXT,EXTERNE:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LISTENERS: INTERNE://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNE:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNE
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.0
-    command: start-dev --import-realm --http-port=8180
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      # L'émetteur des jetons doit être le même pour le navigateur et pour l'API.
-      KC_HOSTNAME: http://localhost:8180
-      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
-    ports: ["8180:8180"]
-    volumes:
-      - ./infra/keycloak/cliniflow-realm.json:/opt/keycloak/data/import/cliniflow-realm.json:ro
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 15s
 
   api:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    <<: *journaux
     depends_on:
       postgres: { condition: service_healthy }
-      kafka: { condition: service_started }
-      keycloak: { condition: service_started }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
     environment:
-      SPRING_PROFILES_ACTIVE: json
+      SPRING_PROFILES_ACTIVE: ${API_PROFILES:-docker,json}
       DB_URL: jdbc:postgresql://postgres:5432/cliniflow
+      DB_USER: ${DB_USER:-cliniflow}
+      DB_PASSWORD: ${DB_PASSWORD:-cliniflow}
       REDIS_HOST: redis
       KAFKA_BROKERS: kafka:29092
-      KEYCLOAK_ISSUER: http://localhost:8180/realms/cliniflow
-      # L'API télécharge les clés publiques par le réseau Docker, mais l'émetteur reste localhost:8180.
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8180/realms/cliniflow/protocol/openid-connect/certs
-    ports: ["8080:8080"]
-    labels:
-      # Filebeat ne collecte que les conteneurs qui portent ce label.
-      co.elastic.logs/enabled: "true"
+      JWT_ISSUER: http://localhost:${FRONTEND_PORT:-4303}/cliniflow-demo
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-4303}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo123!}
+      JAVA_TOOL_OPTIONS: -Xmx512m
 
   notification:
-    build: ./notification-service
-    depends_on: [kafka]
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    <<: *journaux
+    depends_on:
+      kafka: { condition: service_healthy }
     environment:
+      SPRING_PROFILES_ACTIVE: json
       KAFKA_BROKERS: kafka:29092
-      PORT: 3001
-    ports: ["3001:3001"]
-    labels:
-      co.elastic.logs/enabled: "true"
+      JAVA_TOOL_OPTIONS: -Xmx256m
 
-  admin:
-    build: ./frontend-admin
-    ports: ["4200:80"]
+  web:
+    build: ./frontend
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      AUTH_MODE: ${AUTH_MODE:-demo}
+    ports: ["${FRONTEND_PORT:-4303}:80"]
 
-  portail:
-    build: ./portail-patient
-    ports: ["5173:80"]
-
-  # ---------- Observabilité : métriques ----------
+  # ---------- Observabilité : métriques (profil observabilite) ----------
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v3.0.1
     profiles: [observabilite]
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus/alertes.yml:/etc/prometheus/alertes.yml:ro
-    ports: ["9090:9090"]
 
   grafana:
-    image: grafana/grafana:11.2.0
+    image: grafana/grafana:11.4.0
     profiles: [observabilite]
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_SERVER_ROOT_URL: http://localhost:${FRONTEND_PORT:-4303}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
-    ports: ["3000:3000"]
 
-  # ---------- Observabilité : journaux (ELK) ----------
+  # ---------- Observabilité : journaux (profil elk) ----------
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.2
     profiles: [elk]
@@ -116,14 +129,14 @@ services:
       discovery.type: single-node
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: -Xms512m -Xmx512m
-    ports: ["9200:9200"]
 
   kibana:
     image: docker.elastic.co/kibana/kibana:8.15.2
     profiles: [elk]
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
-    ports: ["5601:5601"]
+      SERVER_BASEPATH: /kibana
+      SERVER_REWRITEBASEPATH: "true"
     depends_on: [elasticsearch]
 
   filebeat:

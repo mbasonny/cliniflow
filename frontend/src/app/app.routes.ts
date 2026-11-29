@@ -1,55 +1,35 @@
 import { Routes } from '@angular/router';
-import { roleGuard } from './core/role.guard';
+import { ROLES_PERSONNEL, authGuard, roleGuard } from './core/role.guard';
 
-/** Chaque page est chargée paresseusement pour alléger le paquet initial. */
+/** Chaque zone est chargée paresseusement : la page d'accueil publique reste légère. */
 export const routes: Routes = [
-  // La consultation téléphonique est la page d'accueil (contexte Info-Santé 8-1-1).
-  { path: '', pathMatch: 'full', redirectTo: 'appels' },
   {
-    path: 'appels',
-    title: 'Appels | CliniFlow',
-    canActivate: [roleGuard(['INFIRMIER', 'MEDECIN'])],
-    loadComponent: () =>
-      import('./features/appels/appels.component').then((m) => m.AppelsComponent),
+    path: '',
+    pathMatch: 'full',
+    title: 'CliniFlow | Plateforme santé',
+    loadComponent: () => import('./landing/landing.component').then((m) => m.LandingComponent),
   },
   {
-    path: 'patients',
-    title: 'Patients | CliniFlow',
-    loadComponent: () =>
-      import('./features/patients/patients.component').then((m) => m.PatientsComponent),
+    path: 'connexion',
+    title: 'Connexion | CliniFlow',
+    loadComponent: () => import('./connexion/connexion.component').then((m) => m.ConnexionComponent),
   },
   {
-    path: 'rendez-vous',
-    title: 'Rendez-vous | CliniFlow',
-    loadComponent: () =>
-      import('./features/rendez-vous/rendez-vous.component').then((m) => m.RendezVousComponent),
+    path: 'portail',
+    title: 'Portail patient | CliniFlow',
+    canActivate: [roleGuard(['PATIENT'])],
+    loadComponent: () => import('./portail/portail.component').then((m) => m.PortailComponent),
   },
   {
-    path: 'triage',
-    title: 'Triage | CliniFlow',
-    canActivate: [roleGuard(['INFIRMIER', 'MEDECIN'])],
-    loadComponent: () =>
-      import('./features/triage/triage.component').then((m) => m.TriageComponent),
-  },
-  {
-    path: 'rapports',
-    title: 'Rapports | CliniFlow',
-    canActivate: [roleGuard(['ADMIN', 'MEDECIN'])],
-    loadComponent: () =>
-      import('./features/rapports/rapports.component').then((m) => m.RapportsComponent),
-  },
-  {
-    path: 'migration',
-    title: 'Migration | CliniFlow',
-    canActivate: [roleGuard(['ADMIN'])],
-    loadComponent: () =>
-      import('./features/migration/migration.component').then((m) => m.MigrationComponent),
+    path: 'console',
+    canActivate: [authGuard, roleGuard(ROLES_PERSONNEL)],
+    loadComponent: () => import('./console/console-shell.component').then((m) => m.ConsoleShellComponent),
+    loadChildren: () => import('./console/console.routes').then((m) => m.CONSOLE_ROUTES),
   },
   {
     path: 'acces-refuse',
     title: 'Accès refusé | CliniFlow',
-    loadComponent: () =>
-      import('./features/acces-refuse/acces-refuse.component').then((m) => m.AccesRefuseComponent),
+    loadComponent: () => import('./acces-refuse/acces-refuse.component').then((m) => m.AccesRefuseComponent),
   },
-  { path: '**', redirectTo: 'appels' },
+  { path: '**', redirectTo: '' },
 ];

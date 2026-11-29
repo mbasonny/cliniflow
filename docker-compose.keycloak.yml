@@ -1,0 +1,31 @@
+# Surcharge : authentification par Keycloak au lieu du jeton de démonstration émis par l'API.
+#   docker compose -f docker-compose.yml -f docker-compose.keycloak.yml up --build
+# Keycloak est servi par nginx sous http://localhost:4303/realms/... (console d'administration : /admin/).
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1.4
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Même émetteur pour le navigateur et pour l'API : l'URL publique passe par nginx.
+      KC_HOSTNAME: http://localhost:${FRONTEND_PORT:-4303}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx512m
+    volumes:
+      - ./infra/keycloak/cliniflow-realm.json:/opt/keycloak/data/import/cliniflow-realm.json:ro
+
+  api:
+    depends_on:
+      keycloak: { condition: service_started }
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,json,keycloak
+      KEYCLOAK_ISSUER: http://localhost:${FRONTEND_PORT:-4303}/realms/cliniflow
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/cliniflow/protocol/openid-connect/certs
+
+  web:
+    environment:
+      AUTH_MODE: keycloak

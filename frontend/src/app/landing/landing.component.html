@@ -1,0 +1,180 @@
+<header class="entete">
+  <div class="conteneur entete-interieur">
+    <a routerLink="/" aria-label="CliniFlow"><app-logo /></a>
+    <nav class="liens">
+      <a href="#fonctions">{{ i18n.t('nav.fonctions') }}</a>
+      <a href="#parcours">{{ i18n.t('nav.parcours') }}</a>
+      <a href="#architecture">{{ i18n.t('nav.architecture') }}</a>
+      <a href="#demo">{{ i18n.t('nav.demo') }}</a>
+    </nav>
+    <div class="actions-entete">
+      <div class="langues" role="group" aria-label="Langue / Language">
+        <button type="button" [class.actif]="i18n.langue() === 'fr'" (click)="i18n.changer('fr')">FR</button>
+        <button type="button" [class.actif]="i18n.langue() === 'en'" (click)="i18n.changer('en')">EN</button>
+      </div>
+      <a class="btn btn-contour" routerLink="/connexion">{{ i18n.t('nav.connexion') }}</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="conteneur hero-grille">
+      <div class="hero-texte">
+        <span class="badge"><span class="point"></span>{{ i18n.t('hero.badge') }}</span>
+        <h1>
+          {{ i18n.t('hero.titre1') }}<br />
+          {{ i18n.t('hero.titre2') }}<br />
+          <span class="accent">{{ i18n.t('hero.titre3') }}</span>
+        </h1>
+        <p class="chapo">{{ i18n.t('hero.texte') }}</p>
+        <div class="cta">
+          <button type="button" class="btn btn-principal" (click)="entrer('console')">
+            {{ i18n.t('hero.console') }}
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" class="btn btn-secondaire" (click)="entrer('portail')">{{ i18n.t('hero.portail') }}</button>
+        </div>
+        <p class="note">{{ i18n.t('hero.note') }} <code>{{ motDePasse }}</code></p>
+      </div>
+
+      <div class="hero-visuel" aria-hidden="true">
+        <div class="carte-appel">
+          <div class="carte-tete">
+            <span class="pulsation"></span>
+            <span>{{ i18n.t('carte.appel') }} · 8-1-1</span>
+            <span class="heure">10:42</span>
+          </div>
+          <div class="signes">
+            <div><small>FC</small><strong>128</strong><em>bpm</em></div>
+            <div class="alerte"><small>SpO₂</small><strong>89</strong><em>%</em></div>
+            <div><small>T°</small><strong>38,9</strong><em>°C</em></div>
+            <div><small>Douleur</small><strong>6</strong><em>/10</em></div>
+          </div>
+          <div class="niveau-bloc">
+            <div class="niveau-pastille">2</div>
+            <div>
+              <strong>{{ i18n.t('carte.niveau') }}</strong>
+              <span>{{ i18n.t('carte.orientation') }}</span>
+            </div>
+            <span class="delai">{{ i18n.t('carte.delai') }}</span>
+          </div>
+          <ul class="raisons">
+            <li>{{ i18n.t('carte.raison1') }}</li>
+            <li>{{ i18n.t('carte.raison2') }}</li>
+          </ul>
+          <div class="echelle">
+            <span style="background:#1d4ed8"></span><span class="actif" style="background:#dc2626"></span><span style="background:#ca8a04"></span><span style="background:#16a34a"></span><span style="background:#cbd5e1"></span>
+          </div>
+        </div>
+        <div class="puce-avis">
+          <svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          {{ i18n.t('carte.avis') }}
+        </div>
+        <div class="mini-graphe">
+          <div class="barres">
+            <span style="height:22%"></span><span style="height:48%"></span><span style="height:70%"></span><span style="height:92%"></span><span style="height:58%"></span>
+          </div>
+          <small>Step Functions · rapport quotidien</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="conteneur stats">
+      <div><strong>5</strong><span>{{ i18n.t('stats.niveaux') }}</span></div>
+      <div><strong>2</strong><span>{{ i18n.t('stats.langues') }}</span></div>
+      <div><strong>5</strong><span>{{ i18n.t('stats.roles') }}</span></div>
+      <div><strong>100+</strong><span>{{ i18n.t('stats.tests') }}</span></div>
+    </div>
+  </section>
+
+  <section id="fonctions" class="section">
+    <div class="conteneur">
+      <h2>{{ i18n.t('fonctions.titre') }}</h2>
+      <p class="sous">{{ i18n.t('fonctions.sous') }}</p>
+      <div class="grille-fonctions">
+        @for (f of fonctions; track f.titre) {
+          <article class="fonction">
+            <div class="icone" [attr.data-icone]="f.icone">
+              @switch (f.icone) {
+                @case ('telephone') { <svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg> }
+                @case ('agenda') { <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h3"/></svg> }
+                @case ('message') { <svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 10h8"/></svg> }
+                @case ('langues') { <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> }
+                @case ('nuage') { <svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-1 9z"/><path d="M12 12v5m-2-2 2 2 2-2"/></svg> }
+                @case ('migration') { <svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg> }
+              }
+            </div>
+            <h3>{{ i18n.t(f.titre) }}</h3>
+            <p>{{ i18n.t(f.texte) }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section id="parcours" class="section section-sombre">
+    <div class="conteneur">
+      <h2>{{ i18n.t('parcours.titre') }}</h2>
+      <ol class="parcours">
+        @for (e of etapes; track e.titre; let i = $index) {
+          <li>
+            <span class="numero">{{ i + 1 }}</span>
+            <strong>{{ i18n.t(e.titre) }}</strong>
+            <span>{{ i18n.t(e.detail) }}</span>
+          </li>
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section id="architecture" class="section">
+    <div class="conteneur archi">
+      <div>
+        <h2>{{ i18n.t('archi.titre') }}</h2>
+        <p class="sous">{{ i18n.t('archi.texte') }}</p>
+        <div class="pile">
+          @for (t of pile; track t) { <span>{{ t }}</span> }
+        </div>
+      </div>
+      <div class="schema" aria-hidden="true">
+        <div class="noeud web">Angular 19<small>console · portail</small></div>
+        <div class="fleche"></div>
+        <div class="noeud api">Spring Boot API<small>Java 21 · JWT</small></div>
+        <div class="branches">
+          <div class="noeud">PostgreSQL 17</div>
+          <div class="noeud">Redis</div>
+          <div class="noeud kafka">Kafka<small>→ notifications</small></div>
+          <div class="noeud aws">Step Functions<small>+ Lambda Java</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="demo" class="section section-demo">
+    <div class="conteneur">
+      <h2>{{ i18n.t('demo.titre') }}</h2>
+      <p class="sous">{{ i18n.t('demo.sous') }} <code>{{ motDePasse }}</code></p>
+      <div class="comptes">
+        @for (c of comptes; track c.nom) {
+          <button type="button" class="compte" (click)="utiliser(c)">
+            <span class="avatar" [attr.data-role]="c.role">{{ c.initiales }}</span>
+            <span class="compte-texte">
+              <strong>{{ c.nom }}</strong>
+              <small>{{ i18n.t(c.description) }}</small>
+            </span>
+            <span class="role">{{ c.role }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <div class="conteneur pied-interieur">
+    <app-logo [taille]="28" />
+    <p>{{ i18n.t('pied.avertissement') }}</p>
+    <a href="/swagger-ui.html" target="_blank" rel="noopener">{{ i18n.t('pied.api') }}</a>
+  </div>
+</footer>
