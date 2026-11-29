@@ -7,6 +7,7 @@ Ce document fixe les échanges entre les composants. Toute modification passe pa
 | Composant | Adresse |
 |---|---|
 | Interface Angular (Compose : nginx ; développement : `ng serve`) | http://localhost:4303 |
+| Portail patient React (Compose : nginx ; développement : `npm run dev`), relaie `/api` | http://localhost:4313 |
 | API Spring Boot (développement) ; en Compose, relayée par nginx sur 4303 | http://localhost:8103 |
 | Swagger UI | http://localhost:4303/swagger-ui.html |
 | PostgreSQL 17 | localhost:55103 |
